@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: lovely-eyes-ascii-studio
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 server.py
+    envVars:
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: VIDEO_PRICE_INR
+        value: "29"
+      - key: UPI_ID
+        sync: false
+      - key: UPI_MERCHANT_NAME
+        value: Lovely Eyes Studio
+      - key: UPI_QR_IMAGE_PATH
+        value: assets/QR-Scanner.jpg
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: DOWNLOAD_EXPIRY_HOURS
+        value: "24"

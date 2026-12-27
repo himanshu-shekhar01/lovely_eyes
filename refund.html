@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Refund Policy — Lovely Eyes Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a href="/" class="brand brand-link">
+          <span class="brand-mark" aria-hidden="true">◉</span>
+          <div>
+            <h1 class="brand-title">Lovely Eyes</h1>
+            <p class="brand-subtitle">Video → Swirling ASCII Studio</p>
+          </div>
+        </a>
+        <div class="topbar-actions">
+          <a href="/" class="btn btn-ghost">← Back to Studio</a>
+        </div>
+      </header>
+
+      <main class="legal-page">
+        <article class="legal-card">
+          <span class="eyebrow">Refund Policy</span>
+          <h2 class="legal-title">Clear &amp; honest refunds</h2>
+          <p class="legal-updated">Last updated: December 2026</p>
+
+          <section>
+            <h3>1. Preview before you pay</h3>
+            <p>
+              Because you can preview your actual converted ASCII video (with a watermark) for free before paying, completed digital downloads are generally non-refundable once unlocked.
+            </p>
+          </section>
+
+          <section>
+            <h3>2. Eligible refund cases</h3>
+            <p>We gladly issue a manual UPI refund or unlock your video if:</p>
+            <ul>
+              <li>You were charged twice (duplicate payment) for the same Order ID.</li>
+              <li>Your verified payment could not be matched automatically and you did not receive your download.</li>
+              <li>A technical issue on our side prevented you from exporting/downloading the approved video before expiry.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h3>3. How to request a review</h3>
+            <p>
+              Email <a class="inline-link" data-cfg-email href="mailto:support@yourdomain.com">support@yourdomain.com</a> within 48 hours of payment with your <strong>Order ID</strong> and your <strong>12-digit UPI transaction reference (UTR)</strong> so we can verify the transfer and respond promptly.
+            </p>
+          </section>
+        </article>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-links">
+          <a href="/">Studio</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms &amp; Conditions</a>
+          <a href="/refund">Refund Policy</a>
+          <a href="/contact">Contact</a>
+        </div>
+        <p class="footer-note">Payments are manually verified via UPI.</p>
+      </footer>
+    </div>
+    <script>
+      fetch("/api/config").then(r => r.ok ? r.json() : null).then(cfg => {
+        if (!cfg) return;
+        document.querySelectorAll("[data-cfg-email]").forEach(a => {
+          a.textContent = cfg.supportEmail;
+          a.href = "mailto:" + cfg.supportEmail;
+        });
+      }).catch(() => {});
+    </script>
+  </body>
+</html>

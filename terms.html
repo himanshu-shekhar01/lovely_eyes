@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terms &amp; Conditions — Lovely Eyes Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a href="/" class="brand brand-link">
+          <span class="brand-mark" aria-hidden="true">◉</span>
+          <div>
+            <h1 class="brand-title">Lovely Eyes</h1>
+            <p class="brand-subtitle">Video → Swirling ASCII Studio</p>
+          </div>
+        </a>
+        <div class="topbar-actions">
+          <a href="/" class="btn btn-ghost">← Back to Studio</a>
+        </div>
+      </header>
+
+      <main class="legal-page">
+        <article class="legal-card">
+          <span class="eyebrow">Terms &amp; Conditions</span>
+          <h2 class="legal-title">Simple, fair terms</h2>
+          <p class="legal-updated">Last updated: December 2026</p>
+
+          <section>
+            <h3>1. Service overview</h3>
+            <p>
+              Lovely Eyes Studio converts short uploaded videos into stylized ASCII art videos with a swirling particle intro. You can preview a watermarked version for free and unlock the clean, unwatermarked download for <strong data-cfg="price">₹29</strong> per order.
+            </p>
+          </section>
+
+          <section>
+            <h3>2. Manual UPI verification</h3>
+            <p>
+              All payments are made via UPI QR code and are <strong>manually verified by the site owner</strong> against incoming bank/UPI notifications. Downloads unlock automatically once your payment is approved—verification is not necessarily instant, especially outside daytime hours.
+            </p>
+          </section>
+
+          <section>
+            <h3>3. Download availability</h3>
+            <p>
+              Once approved, your secure download token remains valid for <strong data-cfg="expiryHours">24</strong> hours. Please save your exported video promptly before the link expires and temporary video files are automatically cleaned up.
+            </p>
+          </section>
+
+          <section>
+            <h3>4. Acceptable content</h3>
+            <p>
+              By uploading a video, you confirm that you own or have permission to use it and that it does not contain illegal, harmful, or non-consensual content. We reserve the right to reject orders that violate these rules.
+            </p>
+          </section>
+
+          <section>
+            <h3>5. No fraudulent claims</h3>
+            <p>
+              Clicking “I Have Paid” without sending funds or submitting a reused bank transaction reference (UTR) will result in rejection. Duplicate UTR numbers cannot be used to approve multiple orders.
+            </p>
+          </section>
+        </article>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-links">
+          <a href="/">Studio</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms &amp; Conditions</a>
+          <a href="/refund">Refund Policy</a>
+          <a href="/contact">Contact</a>
+        </div>
+        <p class="footer-note">Payments are manually verified via UPI.</p>
+      </footer>
+    </div>
+    <script>
+      fetch("/api/config").then(r => r.ok ? r.json() : null).then(cfg => {
+        if (!cfg) return;
+        document.querySelectorAll("[data-cfg='price']").forEach(n => n.textContent = "₹" + cfg.videoPriceInr);
+        document.querySelectorAll("[data-cfg='expiryHours']").forEach(n => n.textContent = cfg.downloadExpiryHours);
+      }).catch(() => {});
+    </script>
+  </body>
+</html>

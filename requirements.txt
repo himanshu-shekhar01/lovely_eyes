@@ -1,0 +1,7 @@
+# Core web server, SQLite database, password hashing, and rate limiting
+# use ONLY Python 3.12+ standard library modules (₹0 extra dependencies).
+#
+# Optional — only needed if you run the standalone desktop player (video_to_ascii.py):
+# opencv-python
+# numpy
+# pygame

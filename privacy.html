@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Lovely Eyes Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a href="/" class="brand brand-link">
+          <span class="brand-mark" aria-hidden="true">◉</span>
+          <div>
+            <h1 class="brand-title">Lovely Eyes</h1>
+            <p class="brand-subtitle">Video → Swirling ASCII Studio</p>
+          </div>
+        </a>
+        <div class="topbar-actions">
+          <a href="/" class="btn btn-ghost">← Back to Studio</a>
+        </div>
+      </header>
+
+      <main class="legal-page">
+        <article class="legal-card">
+          <span class="eyebrow">Privacy Policy</span>
+          <h2 class="legal-title">Your privacy matters</h2>
+          <p class="legal-updated">Last updated: December 2026</p>
+
+          <section>
+            <h3>1. Minimal data collected</h3>
+            <p>
+              We only collect the minimum information needed to convert your video and manually verify your UPI payment:
+            </p>
+            <ul>
+              <li>Your uploaded video file (stored privately, never listed publicly).</li>
+              <li>Your order ID, payment status, and timestamps.</li>
+              <li>Your payer UPI display name (to match your incoming UPI payment).</li>
+              <li>An optional UPI transaction reference (UTR), only if you choose to provide it or when requested to resolve ambiguous payments.</li>
+              <li>A strictly necessary session cookie (<code>le_session</code>) so you can recover your order status and download after refreshing the page.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h3>2. No banking or card credentials stored</h3>
+            <p>
+              Payments are sent directly through your own UPI app (such as PhonePe, Google Pay, or Paytm). We never ask for or store your UPI PIN, bank account number, card details, OTP, or passwords.
+            </p>
+          </section>
+
+          <section>
+            <h3>3. How videos are stored and deleted</h3>
+            <p>
+              Uploaded videos are stored in private server storage and are never accessible via public URLs. Unpaid, rejected, and expired videos are automatically deleted by our cleanup job after the retention/download window (<strong data-cfg="expiryHours">24</strong> hours after approval).
+            </p>
+          </section>
+
+          <section>
+            <h3>4. Contact & deletion requests</h3>
+            <p>
+              If you want an uploaded video or order record removed early, email us at
+              <a class="inline-link" data-cfg-email href="mailto:support@yourdomain.com">support@yourdomain.com</a>
+              with your Order ID.
+            </p>
+          </section>
+        </article>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-links">
+          <a href="/">Studio</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms &amp; Conditions</a>
+          <a href="/refund">Refund Policy</a>
+          <a href="/contact">Contact</a>
+        </div>
+        <p class="footer-note">Payments are manually verified via UPI · Not affiliated with NPCI or any bank.</p>
+      </footer>
+    </div>
+    <script>
+      fetch("/api/config").then(r => r.ok ? r.json() : null).then(cfg => {
+        if (!cfg) return;
+        document.querySelectorAll("[data-cfg='expiryHours']").forEach(n => n.textContent = cfg.downloadExpiryHours);
+        document.querySelectorAll("[data-cfg-email]").forEach(a => {
+          a.textContent = cfg.supportEmail;
+          a.href = "mailto:" + cfg.supportEmail;
+        });
+      }).catch(() => {});
+    </script>
+  </body>
+</html>

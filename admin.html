@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin Dashboard — Lovely Eyes Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a href="/" class="brand brand-link">
+          <span class="brand-mark" aria-hidden="true">◉</span>
+          <div>
+            <h1 class="brand-title">Lovely Eyes</h1>
+            <p class="brand-subtitle">Admin Payment Verification</p>
+          </div>
+        </a>
+
+        <div class="topbar-actions">
+          <span id="admin-user-pill" class="meta-pill hidden"></span>
+          <a href="/" class="btn btn-ghost">View Site</a>
+          <button id="btn-admin-logout" class="btn btn-outline hidden" type="button">Log Out</button>
+        </div>
+      </header>
+
+      <main class="admin-main">
+        <!-- Login View -->
+        <section id="admin-login-view" class="admin-login-wrap">
+          <form id="admin-login-form" class="login-card" autocomplete="off">
+            <span class="eyebrow">Protected Area</span>
+            <h2>Admin Sign In</h2>
+            <p class="section-desc">Sign in to verify UPI payments and manage customer downloads.</p>
+
+            <div class="control-group">
+              <label for="login-username">Username</label>
+              <input id="login-username" name="username" type="text" class="text-input" required autocomplete="username" />
+            </div>
+
+            <div class="control-group">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" class="text-input" required autocomplete="current-password" />
+            </div>
+
+            <p id="login-error" class="inline-error hidden" role="alert"></p>
+
+            <button id="btn-login-submit" class="btn btn-primary btn-lg btn-full" type="submit">
+              Sign In to Dashboard
+            </button>
+          </form>
+        </section>
+
+        <!-- Dashboard View -->
+        <section id="admin-dashboard-view" class="admin-dash hidden">
+          <!-- KPI Stats -->
+          <div class="stats-grid">
+            <div class="stat-card stat-highlight">
+              <span class="stat-label">Total Revenue</span>
+              <strong id="stat-revenue" class="stat-value">₹0</strong>
+              <span id="stat-price-hint" class="stat-sub">₹29 / video</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Total Orders</span>
+              <strong id="stat-total" class="stat-value">0</strong>
+              <span id="stat-awaiting" class="stat-sub">0 awaiting payment</span>
+            </div>
+            <div class="stat-card stat-pending">
+              <span class="stat-label">Pending Approval</span>
+              <strong id="stat-pending" class="stat-value">0</strong>
+              <span class="stat-sub">Verify in UPI app</span>
+            </div>
+            <div class="stat-card stat-approved">
+              <span class="stat-label">Approved</span>
+              <strong id="stat-approved" class="stat-value">0</strong>
+              <span class="stat-sub">Unlocked downloads</span>
+            </div>
+            <div class="stat-card stat-rejected">
+              <span class="stat-label">Rejected</span>
+              <strong id="stat-rejected" class="stat-value">0</strong>
+              <span id="stat-expired" class="stat-sub">0 expired</span>
+            </div>
+          </div>
+
+          <!-- Availability & Storage Bar -->
+          <div class="panel-card availability-card">
+            <div class="avail-left">
+              <div class="avail-header">
+                <label class="switch-inline" for="toggle-payments-enabled">
+                  <input id="toggle-payments-enabled" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                  <strong id="avail-status-text">Payments Enabled</strong>
+                </label>
+                <span id="storage-pill" class="meta-pill">0 files · 0 MB</span>
+              </div>
+              <input
+                id="input-avail-message"
+                type="text"
+                class="text-input"
+                maxlength="240"
+                placeholder="Banner message shown when payments are paused…"
+              />
+            </div>
+            <div class="avail-actions">
+              <button id="btn-save-availability" class="btn btn-primary btn-sm" type="button">Save Status</button>
+              <button id="btn-run-cleanup" class="btn btn-ghost btn-sm" type="button">Run Cleanup</button>
+            </div>
+          </div>
+
+          <!-- Search & Filters -->
+          <div class="toolbar-row">
+            <div class="search-wrap">
+              <input
+                id="admin-search"
+                type="search"
+                class="text-input"
+                placeholder="Search order ID, payer name, filename, or UTR…"
+              />
+            </div>
+
+            <div class="filter-tabs" role="tablist" aria-label="Filter orders by status">
+              <button type="button" class="filter-tab active" data-status="">All</button>
+              <button type="button" class="filter-tab" data-status="Pending verification">Pending</button>
+              <button type="button" class="filter-tab" data-status="Awaiting payment">Awaiting</button>
+              <button type="button" class="filter-tab" data-status="Approved">Approved</button>
+              <button type="button" class="filter-tab" data-status="Rejected">Rejected</button>
+              <button type="button" class="filter-tab" data-status="Expired">Expired</button>
+            </div>
+
+            <button id="btn-refresh-orders" class="btn btn-outline btn-sm" type="button">
+              ↻ Refresh
+            </button>
+          </div>
+
+          <p id="admin-toast" class="admin-toast hidden" role="status"></p>
+
+          <!-- Orders Table (Desktop) & Cards (Mobile) -->
+          <div class="panel-card orders-panel">
+            <div class="table-wrap">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Payer UPI Name</th>
+                    <th>Video File</th>
+                    <th>Amount</th>
+                    <th>Submitted</th>
+                    <th>UTR / Ref</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-tbody">
+                  <tr><td colspan="8" class="empty-cell">Loading orders…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Action Modal (Approve with optional UTR / Reject / Request UTR) -->
+      <div id="action-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
+        <div class="modal-backdrop" id="action-modal-backdrop"></div>
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2 id="action-modal-title">Confirm Action</h2>
+            <button id="btn-action-close" class="icon-btn" type="button" aria-label="Close">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M5 5l10 10M15 5 5 15" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <div class="modal-body">
+            <p id="action-modal-desc" class="section-desc"></p>
+
+            <div id="action-utr-group" class="control-group hidden">
+              <label for="action-utr-input">Bank Transaction Ref / UTR <span class="opt-tag">(Optional, prevents reuse)</span></label>
+              <input id="action-utr-input" type="text" class="text-input mono-input" maxlength="32" placeholder="e.g. 436123456789" />
+            </div>
+
+            <div class="control-group">
+              <label for="action-note-input">Message / Note <span class="opt-tag">(Shown to customer if rejected or UTR requested)</span></label>
+              <input id="action-note-input" type="text" class="text-input" maxlength="240" placeholder="Optional note…" />
+            </div>
+
+            <p id="action-error" class="inline-error hidden" role="alert"></p>
+          </div>
+          <div class="modal-footer">
+            <button id="btn-action-cancel" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="btn-action-confirm" class="btn btn-primary" type="button">Confirm</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="admin.js"></script>
+  </body>
+</html>

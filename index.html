@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lovely Eyes — ASCII Video Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">◉</span>
+          <div>
+            <h1 class="brand-title">Lovely Eyes</h1>
+            <p class="brand-subtitle">Video → Swirling ASCII Studio</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btn-change-video" class="btn btn-ghost hidden" type="button">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M10 13V3m0 0-3.5 3.5M10 3l3.5 3.5M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Upload Video
+          </button>
+          <button id="btn-toggle-settings" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="settings-drawer">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M3 6h9m3 0h2M3 14h2m3 0h9M12 6a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0ZM5 14a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z" stroke-linecap="round" />
+            </svg>
+            Customize
+          </button>
+          <button id="btn-export-open" class="btn btn-primary hidden" type="button">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M10 3v9.5m0 0 3.5-3.5M10 12.5 6.5 9M3.5 14.5v1a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-1" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="btn-export-label">Pay ₹29 &amp; Download</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <!-- Payment Availability / Recovery Banners -->
+        <div id="availability-banner" class="status-banner banner-warn hidden" role="status">
+          <span id="availability-banner-text">Payments are temporarily paused.</span>
+        </div>
+
+        <div id="order-recovery-banner" class="status-banner banner-info hidden" role="status">
+          <div class="banner-body">
+            <strong id="recovery-title">Previous order found</strong>
+            <span id="recovery-detail">Order status…</span>
+          </div>
+          <div class="banner-actions">
+            <button id="btn-recovery-open" class="btn btn-primary btn-sm" type="button">View Order</button>
+          </div>
+        </div>
+
+        <!-- Upload / Landing View -->
+        <section id="upload-view" class="upload-view">
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload a video file">
+            <div class="dropzone-orbit" aria-hidden="true">
+              <span class="orbit-glyph g1">@</span>
+              <span class="orbit-glyph g2">*</span>
+              <span class="orbit-glyph g3">#</span>
+              <span class="orbit-glyph g4">+</span>
+              <span class="orbit-glyph g5">%</span>
+              <span class="orbit-glyph g6">:</span>
+            </div>
+            <div class="dropzone-inner">
+              <span class="eyebrow">100% Local · Runs in Your Browser</span>
+              <h2 class="hero-title">Make your favourite Person <em>Happy </em>🥰</h2>
+              <p class="hero-desc">
+                Drop a 5–10 second video (MP4, MOV, WebM). Longer videos can be trimmed right before converting —
+                complete with the swirling vortex particle intro and downloadable video export.
+              </p>
+
+              <div class="dropzone-cta">
+                <button id="btn-browse" class="btn btn-primary btn-lg" type="button">
+                  Choose Video File
+                </button>
+                <button id="btn-load-sample" class="btn btn-outline btn-lg" type="button">
+                  Try Sample (eyes2.mp4)
+                </button>
+              </div>
+              <p class="dropzone-hint">or drag &amp; drop your video anywhere here · processed privately on your device</p>
+              <p id="upload-error" class="inline-error hidden" role="alert"></p>
+            </div>
+          </div>
+
+          <input
+            id="file-input"
+            type="file"
+            accept="video/*,.mp4,.mov,.webm,.m4v"
+            class="sr-only"
+          />
+        </section>
+
+        <!-- Trim View -->
+        <section id="trim-view" class="trim-view hidden" aria-label="Trim video clip">
+          <div class="trim-card">
+            <div class="trim-header">
+              <div>
+                <h2 class="section-title">Select your clip</h2>
+                <p id="trim-subtitle" class="section-desc">
+                  5–10 seconds works best for smooth conversion and particle swirl.
+                </p>
+              </div>
+              <span id="trim-file-badge" class="meta-pill"></span>
+            </div>
+
+            <div class="trim-preview-wrap">
+              <video id="trim-video" class="trim-video" muted playsinline preload="auto"></video>
+              <button id="btn-trim-preview-play" class="trim-play-btn" type="button" aria-label="Preview selected range">
+                ▶ Preview Clip
+              </button>
+            </div>
+
+            <div class="timeline-box">
+              <div class="timeline-stats">
+                <span>Start: <strong id="trim-start-label">0.0s</strong></span>
+                <span id="trim-duration-pill" class="duration-pill">0.0s selected</span>
+                <span>End: <strong id="trim-end-label">0.0s</strong></span>
+              </div>
+
+              <div class="range-track-wrap">
+                <div class="range-track-bg"></div>
+                <div id="range-track-fill" class="range-track-fill"></div>
+                <input id="trim-start-input" type="range" min="0" max="10" step="0.1" value="0" aria-label="Start time" />
+                <input id="trim-end-input" type="range" min="0" max="10" step="0.1" value="10" aria-label="End time" />
+              </div>
+
+              <div class="timeline-ticks">
+                <span>0.0s</span>
+                <span id="trim-total-label">0.0s</span>
+              </div>
+            </div>
+
+            <p id="trim-warning" class="trim-warning hidden"></p>
+
+            <div class="trim-actions">
+              <button id="btn-trim-cancel" class="btn btn-ghost" type="button">Pick Another Video</button>
+              <button id="btn-convert" class="btn btn-primary btn-lg" type="button">
+                Convert to ASCII
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Processing View -->
+        <section id="processing-view" class="processing-view hidden" aria-live="polite">
+          <div class="processing-card">
+            <div class="ascii-spinner" aria-hidden="true" id="ascii-spinner">.</div>
+            <h2 id="processing-title" class="section-title">Extracting frames…</h2>
+            <p id="processing-detail" class="section-desc">Preparing your clip privately in the browser</p>
+            <div class="progress-bar">
+              <div id="processing-bar-fill" class="progress-bar-fill"></div>
+            </div>
+            <div class="processing-meta">
+              <span id="processing-percent">0%</span>
+              <button id="btn-cancel-processing" class="btn-link" type="button">Cancel</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Player Stage View -->
+        <section id="player-view" class="player-view hidden" aria-label="ASCII video player">
+          <div id="stage-frame" class="stage-frame">
+            <canvas id="ascii-canvas"></canvas>
+
+            <div id="stage-overlay-pill" class="stage-pill hidden">
+              <span id="stage-phase-label">Swirl Intro</span>
+            </div>
+
+            <div id="watermark-badge" class="watermark-badge hidden">
+              <span>FREE WATERMARKED PREVIEW</span>
+            </div>
+
+            <div id="export-overlay" class="export-overlay hidden" aria-live="polite">
+              <div class="export-overlay-card">
+                <span class="export-dot" aria-hidden="true"></span>
+                <h3 id="export-status-title">Recording video…</h3>
+                <p id="export-status-detail">Keep this tab visible until recording finishes.</p>
+                <div class="progress-bar">
+                  <div id="export-bar-fill" class="progress-bar-fill"></div>
+                </div>
+                <div class="processing-meta">
+                  <span id="export-percent">0%</span>
+                  <button id="btn-cancel-export" class="btn-link" type="button">Stop &amp; Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-bar">
+            <div class="controls-left">
+              <button id="btn-play-pause" class="icon-btn" type="button" title="Play / Pause (Space)" aria-label="Play or pause">
+                <svg id="icon-pause" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <rect x="5" y="4" width="3.5" height="12" rx="1" />
+                  <rect x="11.5" y="4" width="3.5" height="12" rx="1" />
+                </svg>
+                <svg id="icon-play" class="hidden" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path d="M6 4.2a.8.8 0 0 1 1.22-.68l9.1 5.8a.8.8 0 0 1 0 1.36l-9.1 5.8A.8.8 0 0 1 6 15.8V4.2Z" />
+                </svg>
+              </button>
+
+              <button id="btn-replay-intro" class="icon-btn" type="button" title="Replay swirl intro (R)" aria-label="Replay swirl intro">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M4.5 10a5.5 5.5 0 1 1 1.6 3.9M4.5 14v-3.5H8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+
+              <button id="btn-trim-edit" class="btn btn-subtle btn-sm" type="button" title="Adjust trim range">
+                Trim
+              </button>
+            </div>
+
+            <div class="controls-scrubber">
+              <span id="time-current" class="mono-time">0.0s</span>
+              <input id="playback-scrubber" type="range" min="0" max="100" value="0" aria-label="Playback position" />
+              <span id="time-total" class="mono-time">0.0s</span>
+            </div>
+
+            <div class="controls-right">
+              <span id="clip-info-chip" class="clip-chip"></span>
+              <button id="btn-fullscreen" class="icon-btn" type="button" title="Toggle fullscreen (F)" aria-label="Toggle fullscreen">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="shortcuts-hint">
+            <kbd>Space</kbd> Play/Pause · <kbd>R</kbd> Replay Intro · <kbd>F</kbd> Fullscreen · Drop another video anytime
+          </p>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-links">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms &amp; Conditions</a>
+          <a href="/refund">Refund Policy</a>
+          <a href="/contact">Contact</a>
+          <a href="/admin">Admin</a>
+        </div>
+        <p class="footer-note">Payments are manually verified via UPI · Downloads unlock automatically after approval.</p>
+      </footer>
+
+      <!-- Settings Drawer -->
+      <aside id="settings-drawer" class="settings-drawer" aria-label="Customization settings" aria-hidden="true">
+        <div class="drawer-header">
+          <h2>Customize</h2>
+          <button id="btn-close-settings" class="icon-btn" type="button" aria-label="Close settings">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M5 5l10 10M15 5 5 15" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="opt-cols">Detail (Columns)</label>
+              <span id="opt-cols-val" class="val-pill">140</span>
+            </div>
+            <input id="opt-cols" type="range" min="60" max="180" step="10" value="140" />
+            <p class="control-hint">Higher = sharper details (re-extracts frames when changed).</p>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="opt-fps">Frame Rate</label>
+              <span id="opt-fps-val" class="val-pill">24 fps</span>
+            </div>
+            <div class="segmented" role="group" aria-label="Target frame rate">
+              <button type="button" class="seg-btn" data-fps="15">15</button>
+              <button type="button" class="seg-btn active" data-fps="24">24</button>
+              <button type="button" class="seg-btn" data-fps="30">30</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label">Color Theme</label>
+            <div class="palette-grid" id="palette-grid">
+              <button type="button" class="palette-swatch active" data-fg="#f5f0e6" data-bg="#000000" title="Warm Cream (Original)">
+                <span style="background: #000000; color: #f5f0e6;">@</span>
+                <small>Cream</small>
+              </button>
+              <button type="button" class="palette-swatch" data-fg="#5cff8d" data-bg="#030a05" title="Phosphor Green">
+                <span style="background: #030a05; color: #5cff8d;">@</span>
+                <small>Matrix</small>
+              </button>
+              <button type="button" class="palette-swatch" data-fg="#ffb347" data-bg="#0a0602" title="Amber CRT">
+                <span style="background: #0a0602; color: #ffb347;">@</span>
+                <small>Amber</small>
+              </button>
+              <button type="button" class="palette-swatch" data-fg="#b8f2ff" data-bg="#02060b" title="Ice Cyan">
+                <span style="background: #02060b; color: #b8f2ff;">@</span>
+                <small>Cyan</small>
+              </button>
+              <button type="button" class="palette-swatch" data-fg="#ffffff" data-bg="#000000" title="Pure White">
+                <span style="background: #000000; color: #ffffff;">@</span>
+                <small>Mono</small>
+              </button>
+            </div>
+            <div class="color-picker-row">
+              <label>
+                Text
+                <input id="opt-fg" type="color" value="#f5f0e6" />
+              </label>
+              <label>
+                Background
+                <input id="opt-bg" type="color" value="#000000" />
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="opt-charset-preset">Character Ramp</label>
+            <select id="opt-charset-preset" class="select-input">
+              <option value=" .:-=+*#%@">Classic ( .:-=+*#%@)</option>
+              <option value=" .'`^&quot;,:;Il!i&gt;&lt;~+_-?][}{1)(|\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&amp;8%B@$">Detailed (70 chars)</option>
+              <option value=" .-+*#">Minimal ( .-+*#)</option>
+              <option value=" ░▒▓█">Blocks ( ░▒▓█)</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <input id="opt-charset" type="text" class="text-input mono-input" value=" .:-=+*#%@" spellcheck="false" />
+            <label class="checkbox-row">
+              <input id="opt-invert" type="checkbox" />
+              Invert brightness
+            </label>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="opt-contrast">Contrast Percentile Trim</label>
+              <span id="opt-contrast-val" class="val-pill">5%</span>
+            </div>
+            <input id="opt-contrast" type="range" min="0" max="15" step="1" value="5" />
+            <p class="control-hint">Clips dimmest/brightest outliers across the whole video (prevents flicker).</p>
+          </div>
+
+          <div class="control-group">
+            <label class="checkbox-row switch-row">
+              <span>Swirling Particle Intro</span>
+              <input id="opt-intro-enabled" type="checkbox" checked />
+            </label>
+
+            <div class="sub-controls" id="intro-subcontrols">
+              <div class="control-label-row">
+                <label for="opt-swirl-sec">Swirl Duration</label>
+                <span id="opt-swirl-val" class="val-pill">2.8s</span>
+              </div>
+              <input id="opt-swirl-sec" type="range" min="0.8" max="5.0" step="0.2" value="2.8" />
+
+              <div class="control-label-row">
+                <label for="opt-morph-sec">Morph Lock-in</label>
+                <span id="opt-morph-val" class="val-pill">2.2s</span>
+              </div>
+              <input id="opt-morph-sec" type="range" min="0.6" max="4.0" step="0.2" value="2.2" />
+
+              <div class="control-label-row">
+                <label for="opt-trail">Trail Glow</label>
+                <span id="opt-trail-val" class="val-pill">55</span>
+              </div>
+              <input id="opt-trail" type="range" min="20" max="140" step="5" value="55" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label">Atmosphere</label>
+            <label class="checkbox-row switch-row">
+              <span>Falling Snow</span>
+              <input id="opt-snow-enabled" type="checkbox" checked />
+            </label>
+            <label class="checkbox-row switch-row">
+              <span>Occasional Hearts</span>
+              <input id="opt-hearts-enabled" type="checkbox" checked />
+            </label>
+            <button id="btn-heart-burst" class="btn btn-subtle btn-sm btn-full" type="button">
+              ♡ Send a Heart Burst
+            </button>
+            <p class="control-hint">Double-click anywhere on the page to float a soft cluster of hearts.</p>
+          </div>
+
+          <div class="drawer-footer">
+            <button id="btn-apply-reextract" class="btn btn-outline btn-full hidden" type="button">
+              Re-process Video with New Detail/FPS
+            </button>
+            <button id="btn-reset-defaults" class="btn btn-ghost btn-full" type="button">
+              Reset to Original Defaults
+            </button>
+          </div>
+        </div>
+      </aside>
+      <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+      <!-- Export Modal -->
+      <div id="export-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+        <div class="modal-backdrop" id="export-modal-backdrop"></div>
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2 id="export-modal-title">Export ASCII Video</h2>
+            <button id="btn-export-close" class="icon-btn" type="button" aria-label="Close export dialog">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M5 5l10 10M15 5 5 15" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="modal-body">
+            <label class="checkbox-row switch-row">
+              <span>Include swirling particle intro</span>
+              <input id="export-include-intro" type="checkbox" checked />
+            </label>
+
+            <div class="control-group">
+              <label>Repeat ASCII clip after intro</label>
+              <div class="segmented" role="group" aria-label="Loop count">
+                <button type="button" class="seg-btn active" data-loops="1">1×</button>
+                <button type="button" class="seg-btn" data-loops="2">2×</button>
+                <button type="button" class="seg-btn" data-loops="3">3×</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label for="export-quality">Export Resolution</label>
+              <select id="export-quality" class="select-input">
+                <option value="1080">Sharp HD (up to 1080p)</option>
+                <option value="720">Balanced (up to 720p)</option>
+                <option value="1440">Crisp 1440p</option>
+              </select>
+            </div>
+
+            <div class="export-summary">
+              <div><span>Format</span><strong id="export-format-label">—</strong></div>
+              <div><span>Estimated length</span><strong id="export-length-label">—</strong></div>
+            </div>
+            <p class="control-hint">
+              Recorded directly in your browser using Canvas MediaRecorder at high bitrate. Keep this tab open and visible while exporting.
+            </p>
+          </div>
+
+          <div class="modal-footer">
+            <button id="btn-export-cancel-modal" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="btn-export-start" class="btn btn-primary" type="button">Start Export</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- UPI Payment Modal -->
+      <div id="payment-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+        <div class="modal-backdrop" id="payment-modal-backdrop"></div>
+        <div class="modal-card modal-card-wide">
+          <div class="modal-header">
+            <div>
+              <h2 id="payment-modal-title">Unlock Clean ASCII Video</h2>
+              <p class="modal-subtitle">Manual UPI verification · No watermark</p>
+            </div>
+            <button id="btn-payment-close" class="icon-btn" type="button" aria-label="Close payment modal">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M5 5l10 10M15 5 5 15" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="modal-body payment-modal-body">
+            <!-- State 1: Awaiting payment / Rejected / Retry -->
+            <div id="pay-state-form" class="pay-state">
+              <div id="pay-rejected-note" class="pay-alert pay-alert-danger hidden" role="alert"></div>
+
+              <div class="pay-grid">
+                <div class="pay-qr-panel">
+                  <div class="qr-frame">
+                    <img id="pay-qr-img" src="/api/qr-image" alt="UPI QR Code" />
+                  </div>
+                  <div class="pay-amount-row">
+                    <span>Amount to pay</span>
+                    <strong id="pay-amount-display">₹29</strong>
+                  </div>
+                  <a id="pay-upi-intent" href="#" class="btn btn-outline btn-sm btn-full">
+                    Open in UPI App (Mobile)
+                  </a>
+                </div>
+
+                <div class="pay-details-panel">
+                  <div class="pay-meta-box">
+                    <div class="pay-meta-row">
+                      <span>Order ID</span>
+                      <strong id="pay-order-id" class="mono-inline">—</strong>
+                    </div>
+                    <div class="pay-meta-row">
+                      <span>UPI ID</span>
+                      <div class="copy-inline">
+                        <strong id="pay-upi-id" class="mono-inline">—</strong>
+                        <button id="btn-copy-upi" class="btn btn-subtle btn-xs" type="button">Copy</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="control-group">
+                    <label for="pay-payer-name">Your UPI Name <span class="req-star">*</span></label>
+                    <input
+                      id="pay-payer-name"
+                      type="text"
+                      class="text-input"
+                      maxlength="80"
+                      placeholder="e.g. Rahul Sharma"
+                      autocomplete="name"
+                    />
+                    <p class="control-hint">The name shown in your PhonePe / GPay / Paytm app so we can match your transfer.</p>
+                  </div>
+
+                  <div class="control-group">
+                    <label for="pay-utr-input">UTR / Transaction Ref <span class="opt-tag">(Optional)</span></label>
+                    <input
+                      id="pay-utr-input"
+                      type="text"
+                      class="text-input mono-input"
+                      maxlength="32"
+                      placeholder="Optional 12-digit UTR"
+                    />
+                  </div>
+
+                  <p id="pay-form-error" class="inline-error hidden" role="alert"></p>
+
+                  <p class="manual-note">
+                    Payments are <strong>manually verified</strong> after you transfer via UPI, so unlocking is not necessarily instant. Keep this page open or refresh anytime to recover your order.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- State 2: Pending Verification (auto-polls every 5s) -->
+            <div id="pay-state-pending" class="pay-state pay-centered hidden">
+              <div class="pending-spinner" aria-hidden="true"></div>
+              <h3>Payment submitted. Waiting for admin approval.</h3>
+              <p class="pay-desc">
+                We are checking your order (<strong id="pending-order-id" class="mono-inline">—</strong>) automatically every 5 seconds. As soon as your UPI transfer is verified, your clean download unlocks right here without refreshing.
+              </p>
+
+              <div class="pending-summary">
+                <div><span>Payer Name</span><strong id="pending-payer-name">—</strong></div>
+                <div><span>Amount</span><strong id="pending-amount">₹29</strong></div>
+                <div><span>Status</span><span class="badge badge-pending">Pending verification</span></div>
+              </div>
+
+              <!-- Shown automatically if admin clicks "Request UTR" -->
+              <div id="utr-request-box" class="utr-request-box hidden">
+                <p id="utr-request-note" class="utr-request-text">
+                  Admin requested your 12-digit UPI transaction reference (UTR) to verify your payment.
+                </p>
+                <div class="utr-request-row">
+                  <input id="utr-followup-input" type="text" class="text-input mono-input" maxlength="32" placeholder="Enter 12-digit UTR" />
+                  <button id="btn-submit-utr" class="btn btn-primary btn-sm" type="button">Submit</button>
+                </div>
+                <p id="utr-followup-error" class="inline-error hidden" role="alert"></p>
+              </div>
+
+              <p class="manual-note">
+                If you close or refresh this page, come back anytime—your session automatically remembers this order.
+              </p>
+            </div>
+
+            <!-- State 3: Approved Success Animation -->
+            <div id="pay-state-approved" class="pay-state pay-centered hidden">
+              <div class="success-ring" aria-hidden="true">
+                <svg viewBox="0 0 52 52">
+                  <circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-width="2.5" />
+                  <path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M15 27l7 7 15-15" />
+                </svg>
+              </div>
+              <h3>Payment Approved!</h3>
+              <p class="pay-desc">
+                Your watermark-free ASCII video is unlocked and ready to export &amp; download.
+                <span id="approved-expiry-note"></span>
+              </p>
+              <button id="btn-approved-download" class="btn btn-primary btn-lg" type="button">
+                Download Unwatermarked ASCII Video
+              </button>
+            </div>
+
+            <!-- State 4: Expired -->
+            <div id="pay-state-expired" class="pay-state pay-centered hidden">
+              <h3>Order Expired</h3>
+              <p class="pay-desc">
+                This order's download window has ended and temporary video files were automatically cleaned up. Upload your video again to start a new order.
+              </p>
+              <button id="btn-expired-reupload" class="btn btn-outline" type="button">Upload New Video</button>
+            </div>
+          </div>
+
+          <div id="pay-modal-footer" class="modal-footer">
+            <button id="btn-payment-cancel" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="btn-i-have-paid" class="btn btn-primary" type="button">I Have Paid</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Drag Overlay -->
+      <div id="global-drag-overlay" class="global-drag-overlay hidden" aria-hidden="true">
+        <div class="global-drag-card">
+          <span class="drag-icon">◎</span>
+          <p>Drop your video to convert it</p>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
