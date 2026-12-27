@@ -38,11 +38,15 @@
             </svg>
             Customize
           </button>
+          <button id="btn-support-open" class="btn btn-support" type="button">
+            <span aria-hidden="true">♡</span>
+            <span id="btn-support-label">Support</span>
+          </button>
           <button id="btn-export-open" class="btn btn-primary hidden" type="button">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
               <path d="M10 3v9.5m0 0 3.5-3.5M10 12.5 6.5 9M3.5 14.5v1a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-1" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span id="btn-export-label">Pay ₹29 &amp; Download</span>
+            <span id="btn-export-label">Download Free</span>
           </button>
         </div>
       </header>
@@ -79,7 +83,7 @@
               <h2 class="hero-title">Make your favourite Person <em>Happy </em>🥰</h2>
               <p class="hero-desc">
                 Upload a 5–10 second eye video <strong>or a single photo</strong> — both come alive with our
-                swirling particle vortex intro and clean unwatermarked download.
+                swirling particle vortex intro. <strong>Free to download</strong> for everyone; supporters can tip ₹9, ₹19, or ₹29 ♡
               </p>
 
               <div class="media-badges" aria-hidden="true">
@@ -255,13 +259,14 @@
 
       <footer class="site-footer">
         <div class="footer-links">
+          <button id="btn-footer-support" class="footer-link-btn" type="button">♡ Support (₹9 / ₹19 / ₹29)</button>
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms &amp; Conditions</a>
           <a href="/refund">Refund Policy</a>
           <a href="/contact">Contact</a>
           <a href="/admin">Admin</a>
         </div>
-        <p class="footer-note">Payments are manually verified via UPI · Downloads unlock automatically after approval.</p>
+        <p class="footer-note">Free downloads for everyone · Optional UPI support is manually verified.</p>
       </footer>
 
       <!-- Settings Drawer -->
@@ -482,8 +487,8 @@
         <div class="modal-card modal-card-wide">
           <div class="modal-header">
             <div>
-              <h2 id="payment-modal-title">Unlock Clean ASCII Video</h2>
-              <p class="modal-subtitle">Manual UPI verification · No watermark</p>
+              <h2 id="payment-modal-title">Support Lovely Eyes ♡</h2>
+              <p class="modal-subtitle">Downloads are free — tip ₹9, ₹19, or ₹29 only if you love it</p>
             </div>
             <button id="btn-payment-close" class="icon-btn" type="button" aria-label="Close payment modal">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -503,8 +508,13 @@
                     <img id="pay-qr-img" src="/api/qr-image" alt="UPI QR Code" />
                   </div>
                   <div class="pay-amount-row">
-                    <span>Amount to pay</span>
-                    <strong id="pay-amount-display">₹29</strong>
+                    <span>Support amount</span>
+                    <strong id="pay-amount-display">₹9</strong>
+                  </div>
+                  <div class="support-tiers" id="support-tiers" role="group" aria-label="Choose support amount">
+                    <button type="button" class="tier-pill active" data-amount="9">₹9</button>
+                    <button type="button" class="tier-pill" data-amount="19">₹19</button>
+                    <button type="button" class="tier-pill" data-amount="29">₹29</button>
                   </div>
                   <div class="upi-apps-grid">
                     <a id="pay-gpay-btn" href="#" class="btn btn-outline btn-xs upi-app-btn">Google Pay</a>
@@ -578,7 +588,7 @@
 
               <div class="pending-summary">
                 <div><span>Payer Name</span><strong id="pending-payer-name">—</strong></div>
-                <div><span>Amount</span><strong id="pending-amount">₹29</strong></div>
+                <div><span>Amount</span><strong id="pending-amount">₹9</strong></div>
                 <div><span>Status</span><span class="badge badge-pending">Pending verification</span></div>
               </div>
 
@@ -607,13 +617,13 @@
                   <path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M15 27l7 7 15-15" />
                 </svg>
               </div>
-              <h3>Payment Approved!</h3>
+              <h3>Thank You for Supporting! ♡</h3>
               <p class="pay-desc">
-                Your watermark-free ASCII video is unlocked and ready to export &amp; download.
+                Your support has been verified and truly keeps Lovely Eyes alive. You can download your ASCII video or photo anytime for free too!
                 <span id="approved-expiry-note"></span>
               </p>
               <button id="btn-approved-download" class="btn btn-primary btn-lg" type="button">
-                Download Unwatermarked ASCII Video
+                Download ASCII File
               </button>
             </div>
 
@@ -628,9 +638,21 @@
           </div>
 
           <div id="pay-modal-footer" class="modal-footer">
-            <button id="btn-payment-cancel" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="btn-payment-cancel" class="btn btn-ghost" type="button">Maybe Later</button>
             <button id="btn-i-have-paid" class="btn btn-primary" type="button">I Have Paid</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Gentle post-download support toast -->
+      <div id="support-toast" class="support-toast hidden" role="status" aria-live="polite">
+        <div class="support-toast-copy">
+          <strong>Downloaded! Enjoy your ASCII art ♡</strong>
+          <span>Free for everyone — want to support with ₹9, ₹19, or ₹29?</span>
+        </div>
+        <div class="support-toast-actions">
+          <button id="btn-toast-support" class="btn btn-primary btn-sm" type="button">♡ Support</button>
+          <button id="btn-toast-dismiss" class="icon-btn btn-toast-close" type="button" aria-label="Dismiss">×</button>
         </div>
       </div>
 

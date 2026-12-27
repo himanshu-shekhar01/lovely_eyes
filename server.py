@@ -80,6 +80,21 @@ def resolve_path(raw: str, default_rel: str) -> pathlib.Path:
     return p if p.is_absolute() else (ROOT_DIR / p).resolve()
 
 
+def env_int_list(name: str, default: list[int]) -> list[int]:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    vals = []
+    for part in raw.split(","):
+        try:
+            n = int(part.strip())
+            if n >= 1 and n not in vals:
+                vals.append(n)
+        except ValueError:
+            continue
+    return vals or default
+
+
 CONFIG = {
     "HOST": os.environ.get("HOST", "0.0.0.0").strip(),
     "PORT": env_int("PORT", 8000, 1),
@@ -87,7 +102,8 @@ CONFIG = {
     "UPI_ID": os.environ.get("UPI_ID", "yourname@upi").strip(),
     "UPI_MERCHANT_NAME": os.environ.get("UPI_MERCHANT_NAME", "Lovely Eyes Studio").strip(),
     "UPI_QR_IMAGE_PATH": os.environ.get("UPI_QR_IMAGE_PATH", "assets/upi-qr-placeholder.svg").strip(),
-    "VIDEO_PRICE_INR": env_int("VIDEO_PRICE_INR", 29, 1),
+    "VIDEO_PRICE_INR": env_int("VIDEO_PRICE_INR", 9, 1),
+    "SUPPORT_AMOUNTS": env_int_list("SUPPORT_AMOUNTS", [9, 19, 29]),
     "PAYMENTS_ENABLED_DEFAULT": env_bool("PAYMENTS_ENABLED_DEFAULT", True),
     "ADMIN_USERNAME": os.environ.get("ADMIN_USERNAME", "admin").strip(),
     "ADMIN_PASSWORD_HASH": os.environ.get("ADMIN_PASSWORD_HASH", "").strip(),
@@ -802,6 +818,13 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/orders/upload":
             return self.handle_upload_video()
 
+        if path == "/api/support/create":
+            return self.handle_create_support_order()
+
+        m_amount = re.fullmatch(r"/api/orders/(LE-\d{6}-[A-Z0-9]{6})/set-amount", path)
+        if m_amount:
+            return self.handle_set_order_amount(m_amount.group(1))
+
         m_submit = re.fullmatch(r"/api/orders/(LE-\d{6}-[A-Z0-9]{6})/submit-payment", path)
         if m_submit:
             return self.handle_submit_payment(m_submit.group(1))
@@ -841,6 +864,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             "upiMerchantName": CONFIG["UPI_MERCHANT_NAME"],
             "qrImageUrl": "/api/qr-image",
             "videoPriceInr": CONFIG["VIDEO_PRICE_INR"],
+            "supportAmounts": CONFIG["SUPPORT_AMOUNTS"],
             "supportEmail": CONFIG["SUPPORT_EMAIL"],
             "downloadExpiryHours": CONFIG["DOWNLOAD_EXPIRY_HOURS"],
             "maxUploadMb": CONFIG["MAX_UPLOAD_MB"],
@@ -999,6 +1023,110 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         cookies = [set_cookie] if set_cookie else None
         self.send_json(HTTPStatus.CREATED, {"order": serialize_order_for_customer(row)}, cookies=cookies)
+
+    def handle_create_support_order(self) -> None:
+        ip = self.client_ip()
+        if not RATE_LIMITER.allow("support_create", ip, 20, 600):
+            return self.send_error_json(HTTPStatus.TOO_MANY_REQUESTS, "Too many requests. Please wait a minute.")
+
+        data = self.read_json_body()
+        if data is None:
+            return self.send_error_json(HTTPStatus.BAD_REQUEST, "Invalid JSON payload.")
+
+        allowed = CONFIG["SUPPORT_AMOUNTS"]
+        try:
+            amount = int(data.get("amount", CONFIG["VIDEO_PRICE_INR"]))
+        except (TypeError, ValueError):
+            amount = CONFIG["VIDEO_PRICE_INR"]
+        if amount not in allowed:
+            amount = allowed[0]
+
+        with DB_LOCK:
+            conn = get_db()
+            try:
+                dyn = get_app_settings(conn)
+            finally:
+                conn.close()
+        if not dyn["paymentsEnabled"]:
+            return self.send_error_json(HTTPStatus.SERVICE_UNAVAILABLE, dyn["availabilityMessage"])
+
+        session_token, set_cookie = self.get_or_create_customer_session()
+        session_hash = sha256_hex(session_token)
+        order_id = generate_order_id()
+        video_id = f"support-{uuid.uuid4().hex[:16]}"
+        now = iso_now()
+
+        with DB_LOCK:
+            conn = get_db()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO orders (
+                        order_id, session_id_hash, video_id, video_filename,
+                        stored_filename, file_size_bytes, mime_type,
+                        amount, payment_status, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        order_id,
+                        session_hash,
+                        video_id,
+                        f"Supporter Tip (₹{amount})",
+                        "",
+                        0,
+                        "application/x-support",
+                        amount,
+                        STATUS_AWAITING,
+                        now,
+                    ),
+                )
+                row = conn.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+            finally:
+                conn.close()
+
+        cookies = [set_cookie] if set_cookie else None
+        self.send_json(HTTPStatus.CREATED, {"order": serialize_order_for_customer(row)}, cookies=cookies)
+
+    def handle_set_order_amount(self, order_id: str) -> None:
+        if not RATE_LIMITER.allow("set_amount", self.client_ip(), 30, 60):
+            return self.send_error_json(HTTPStatus.TOO_MANY_REQUESTS, "Too many requests.")
+        session_hash = self.get_customer_session_hash()
+        if not session_hash:
+            return self.send_error_json(HTTPStatus.UNAUTHORIZED, "Session not found.")
+
+        data = self.read_json_body()
+        if data is None:
+            return self.send_error_json(HTTPStatus.BAD_REQUEST, "Invalid JSON payload.")
+
+        try:
+            amount = int(data.get("amount", 0))
+        except (TypeError, ValueError):
+            return self.send_error_json(HTTPStatus.BAD_REQUEST, "Invalid amount.")
+
+        if amount not in CONFIG["SUPPORT_AMOUNTS"]:
+            return self.send_error_json(HTTPStatus.BAD_REQUEST, "Selected support amount is not allowed.")
+
+        with DB_LOCK:
+            conn = get_db()
+            try:
+                row = conn.execute(
+                    "SELECT * FROM orders WHERE order_id = ? AND session_id_hash = ?",
+                    (order_id, session_hash),
+                ).fetchone()
+                if not row:
+                    return self.send_error_json(HTTPStatus.NOT_FOUND, "Order not found.")
+                if row["payment_status"] not in (STATUS_AWAITING, STATUS_REJECTED):
+                    return self.send_error_json(HTTPStatus.CONFLICT, "Amount can only be changed before payment submission.")
+                new_label = f"Supporter Tip (₹{amount})" if row["mime_type"] == "application/x-support" else row["video_filename"]
+                conn.execute(
+                    "UPDATE orders SET amount = ?, video_filename = ? WHERE order_id = ?",
+                    (amount, new_label, order_id),
+                )
+                updated = conn.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+            finally:
+                conn.close()
+
+        self.send_json(HTTPStatus.OK, {"order": serialize_order_for_customer(updated)})
 
     def handle_get_current_order(self) -> None:
         if not RATE_LIMITER.allow("poll", self.client_ip(), 60, 60):

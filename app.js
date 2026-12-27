@@ -71,18 +71,20 @@
     exportRecorder: null,
     exportRafId: null,
 
-    // Monetization & backend state
+    // Monetization & backend state (free download + optional support)
     appConfig: {
       upiId: "",
       upiMerchantName: "Lovely Eyes Studio",
       qrImageUrl: "/api/qr-image",
-      videoPriceInr: 29,
+      videoPriceInr: 9,
+      supportAmounts: [9, 19, 29],
       supportEmail: "",
       downloadExpiryHours: 24,
       maxUploadMb: 50,
       paymentsEnabled: true,
       availabilityMessage: "",
     },
+    selectedSupportAmount: 9,
     videoBlob: null,
     currentOrder: null,
     uploadPromise: null,
@@ -169,6 +171,13 @@
     btnResetDefaults: document.getElementById("btn-reset-defaults"),
 
     // Export modal & overlay
+    btnSupportOpen: document.getElementById("btn-support-open"),
+    btnSupportLabel: document.getElementById("btn-support-label"),
+    btnFooterSupport: document.getElementById("btn-footer-support"),
+    supportTiers: document.getElementById("support-tiers"),
+    supportToast: document.getElementById("support-toast"),
+    btnToastSupport: document.getElementById("btn-toast-support"),
+    btnToastDismiss: document.getElementById("btn-toast-dismiss"),
     btnExportOpen: document.getElementById("btn-export-open"),
     btnExportLabel: document.getElementById("btn-export-label"),
     exportModal: document.getElementById("export-modal"),
@@ -344,8 +353,6 @@
       state.uploadPromise = null;
       stopOrderPolling();
       updatePrimaryActionButton();
-      // Silently upload to private backend storage so an Order ID is ready when user pays
-      ensureBackendOrderUploaded().catch(() => {});
     } else {
       state.currentOrder = existingOrder;
       updatePrimaryActionButton();
@@ -499,7 +506,6 @@
       state.uploadPromise = null;
       stopOrderPolling();
       updatePrimaryActionButton();
-      ensureBackendOrderUploaded().catch(() => {});
     } else {
       state.currentOrder = existingOrder;
       updatePrimaryActionButton();
@@ -1153,7 +1159,6 @@
       renderIntroFrame(ctx, state.particles, layout, state.introT, state.settings);
     } else {
       renderAsciiFrame(ctx, state.asciiFrames[state.frameIdx], layout, state.settings);
-      if (!isOrderApproved()) drawPreviewWatermark(ctx, layout);
     }
   }
 
@@ -1246,12 +1251,7 @@
         }
 
         renderAsciiFrame(ctx, state.asciiFrames[state.frameIdx], state.layout, state.settings);
-        if (!isOrderApproved()) {
-          drawPreviewWatermark(ctx, state.layout);
-          el.watermarkBadge.classList.remove("hidden");
-        } else {
-          el.watermarkBadge.classList.add("hidden");
-        }
+        el.watermarkBadge.classList.add("hidden");
         el.scrubber.value = String(state.frameIdx);
         el.timeCurrent.textContent = formatSec(state.frameIdx / state.extractedFps);
       }
@@ -1326,10 +1326,6 @@
 
   async function openExportModal() {
     if (!state.asciiFrames.length) return;
-    if (!isOrderApproved()) {
-      await openPaymentModal();
-      return;
-    }
     updateExportSummary();
     el.exportModal.classList.remove("hidden");
   }
@@ -1360,32 +1356,8 @@
 
   async function startExport() {
     if (state.exportActive || !state.asciiFrames.length) return;
-    // Double-check backend approval before allowing clean unwatermarked export
-    if (!isOrderApproved()) {
-      closeExportModal();
-      await openPaymentModal();
-      return;
-    }
-    try {
-      const check = await fetch(`/api/orders/${encodeURIComponent(state.currentOrder.orderId)}/status`, {
-        cache: "no-store",
-      });
-      if (!check.ok) throw new Error("Authorization check failed.");
-      const data = await check.json();
-      if (!data.order || data.order.status !== "Approved" || !data.order.downloadToken) {
-        state.currentOrder = data.order || state.currentOrder;
-        updatePrimaryActionButton();
-        closeExportModal();
-        await openPaymentModal();
-        return;
-      }
-      state.currentOrder = data.order;
-    } catch {
-      alert("Could not verify payment approval with the server. Please try again.");
-      return;
-    }
 
-    // Photo PNG export path (instant, razor-sharp, no watermark)
+    // Photo PNG export path (instant, free, razor-sharp, no watermark)
     if (state.mediaType === "image" && state.exportMode === "png") {
       closeExportModal();
       const maxEdge = parseInt(el.exportQuality.value, 10) || 1080;
@@ -1411,6 +1383,7 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+        showSupportToast();
 
         if (state.currentOrder?.artifactUploadUrl) {
           fetch(state.currentOrder.artifactUploadUrl, {
@@ -1510,6 +1483,7 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+        showSupportToast();
 
         // Cache clean export on backend under this approved token for re-download before expiry
         if (state.currentOrder?.artifactUploadUrl) {
@@ -1629,7 +1603,6 @@
       }
       if (!state.introActive) {
         renderAsciiFrame(ctx, state.asciiFrames[state.frameIdx], state.layout, state.settings);
-        if (!isOrderApproved()) drawPreviewWatermark(ctx, state.layout);
       }
     }
   }
@@ -1780,7 +1753,6 @@
       state.frameIdx = clamp(parseInt(el.scrubber.value, 10) || 0, 0, Math.max(0, state.asciiFrames.length - 1));
       el.timeCurrent.textContent = formatSec(state.frameIdx / state.extractedFps);
       renderAsciiFrame(ctx, state.asciiFrames[state.frameIdx], state.layout, state.settings);
-      if (!isOrderApproved()) drawPreviewWatermark(ctx, state.layout);
     });
 
     // Keyboard shortcuts matching video_to_ascii.py
@@ -2237,16 +2209,81 @@
     ambient.rafId = requestAnimationFrame(tickAmbient);
   }
 
-  // ---------- Backend Config, UPI Payment & Order Recovery ----------
+  // ---------- Backend Config, Optional Support (₹9 / ₹19 / ₹29) & Order Recovery ----------
+  function showSupportToast() {
+    if (!el.supportToast || !state.appConfig.paymentsEnabled) return;
+    spawnHeartCluster(window.innerWidth * 0.5, window.innerHeight * 0.72, 6);
+    el.supportToast.classList.remove("hidden");
+  }
+
+  function renderSupportTierButtons() {
+    if (!el.supportTiers) return;
+    const amounts = state.appConfig.supportAmounts || [9, 19, 29];
+    el.supportTiers.innerHTML = amounts
+      .map(
+        (amt) =>
+          `<button type="button" class="tier-pill ${Number(state.selectedSupportAmount) === Number(amt) ? "active" : ""}" data-amount="${amt}">₹${amt}</button>`
+      )
+      .join("");
+  }
+
+  async function selectSupportAmount(amount) {
+    state.selectedSupportAmount = amount;
+    renderSupportTierButtons();
+    if (!state.currentOrder) return;
+    if (state.currentOrder.status !== "Awaiting payment" && state.currentOrder.status !== "Rejected") {
+      return;
+    }
+    try {
+      const resp = await fetch(`/api/orders/${encodeURIComponent(state.currentOrder.orderId)}/set-amount`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "LovelyEyes",
+        },
+        body: JSON.stringify({ amount }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || "Could not update amount.");
+      state.currentOrder = data.order;
+      renderPaymentModalFromOrder(data.order);
+    } catch (err) {
+      el.payFormError.textContent = err.message;
+      el.payFormError.classList.remove("hidden");
+    }
+  }
+
+  async function ensureSupportOrder(amount) {
+    if (state.currentOrder && state.currentOrder.status !== "Expired") {
+      if (
+        (state.currentOrder.status === "Awaiting payment" || state.currentOrder.status === "Rejected") &&
+        Number(state.currentOrder.amount) !== Number(amount)
+      ) {
+        await selectSupportAmount(amount);
+      }
+      return state.currentOrder;
+    }
+    const resp = await fetch("/api/support/create", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "LovelyEyes",
+      },
+      body: JSON.stringify({ amount }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || "Could not start support request.");
+    state.currentOrder = data.order;
+    return data.order;
+  }
+
   function updatePrimaryActionButton() {
-    const price = state.appConfig.videoPriceInr || 29;
-    if (isOrderApproved()) {
-      el.btnExportLabel.textContent = "Download Clean Video";
-      el.watermarkBadge.classList.add("hidden");
-    } else if (state.currentOrder?.status === "Pending verification") {
-      el.btnExportLabel.textContent = "Waiting Approval…";
-    } else {
-      el.btnExportLabel.textContent = `Pay ₹${price} & Download`;
+    el.btnExportLabel.textContent = "Download Free";
+    el.watermarkBadge.classList.add("hidden");
+    if (el.btnSupportLabel) {
+      const def = state.appConfig.videoPriceInr || 9;
+      el.btnSupportLabel.textContent =
+        state.currentOrder?.status === "Approved" ? "Thank You ♡" : `Support (₹${def})`;
     }
   }
 
@@ -2280,6 +2317,8 @@
       if (!resp.ok) return;
       const cfg = await resp.json();
       state.appConfig = { ...state.appConfig, ...cfg };
+      state.selectedSupportAmount = cfg.videoPriceInr || (cfg.supportAmounts?.[0] ?? 9);
+      renderSupportTierButtons();
       updatePrimaryActionButton();
 
       if (!cfg.paymentsEnabled) {
@@ -2360,6 +2399,8 @@
   function renderPaymentModalFromOrder(order) {
     if (!order) return;
     el.payQrImg.src = `${order.qrImageUrl || "/api/qr-image"}?t=${Date.now()}`;
+    state.selectedSupportAmount = order.amount;
+    renderSupportTierButtons();
     el.payAmountDisplay.textContent = `₹${order.amount}`;
     el.payOrderId.textContent = order.orderId;
     el.payUpiId.textContent = order.upiId || state.appConfig.upiId;
@@ -2432,18 +2473,13 @@
   async function openPaymentModal() {
     el.payFormError.classList.add("hidden");
     el.utrFollowupError.classList.add("hidden");
+    el.supportToast?.classList.add("hidden");
 
-    if (!state.currentOrder) {
-      if (!state.videoBlob) {
-        el.fileInput.click();
-        return;
-      }
+    if (!state.currentOrder || state.currentOrder.status === "Expired") {
       try {
-        el.btnExportLabel.textContent = "Preparing order…";
-        await ensureBackendOrderUploaded();
+        await ensureSupportOrder(state.selectedSupportAmount || state.appConfig.videoPriceInr || 9);
       } catch (err) {
-        updatePrimaryActionButton();
-        alert(err.message || "Could not create payment order. Make sure the server is running (python3 server.py).");
+        alert(err.message || "Could not open support modal right now. Please try again.");
         return;
       }
     }
@@ -2629,6 +2665,16 @@
   }
 
   function bindPaymentEvents() {
+    el.btnSupportOpen?.addEventListener("click", openPaymentModal);
+    el.btnFooterSupport?.addEventListener("click", openPaymentModal);
+    el.btnToastSupport?.addEventListener("click", openPaymentModal);
+    el.btnToastDismiss?.addEventListener("click", () => el.supportToast?.classList.add("hidden"));
+    el.supportTiers?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-amount]");
+      if (!btn) return;
+      const amt = parseInt(btn.dataset.amount, 10);
+      if (amt > 0) selectSupportAmount(amt);
+    });
     el.btnPaymentClose.addEventListener("click", closePaymentModal);
     el.btnPaymentCancel.addEventListener("click", closePaymentModal);
     el.paymentModalBackdrop.addEventListener("click", closePaymentModal);

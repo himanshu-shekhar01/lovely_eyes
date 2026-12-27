@@ -9,7 +9,9 @@ services:
       - key: COOKIE_SECURE
         value: "true"
       - key: VIDEO_PRICE_INR
-        value: "29"
+        value: "9"
+      - key: SUPPORT_AMOUNTS
+        value: "9,19,29"
       - key: UPI_ID
         sync: false
       - key: UPI_MERCHANT_NAME
