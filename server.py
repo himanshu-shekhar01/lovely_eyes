@@ -117,6 +117,8 @@ STATUS_EXPIRED = "Expired"
 VALID_STATUSES = {STATUS_AWAITING, STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED, STATUS_EXPIRED}
 
 ALLOWED_VIDEO_EXTS = {".mp4", ".mov", ".webm", ".m4v", ".mkv", ".ogv"}
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"}
+ALLOWED_MEDIA_EXTS = ALLOWED_VIDEO_EXTS | ALLOWED_IMAGE_EXTS
 ALLOWED_STATIC_FILES = {
     "index.html",
     "styles.css",
@@ -424,6 +426,7 @@ def serialize_order_for_customer(row: sqlite3.Row, include_token: str | None = N
         "orderId": row["order_id"],
         "videoId": row["video_id"],
         "videoFilename": row["video_filename"],
+        "mimeType": row["mime_type"],
         "payerName": row["payer_name"] or "",
         "amount": row["amount"],
         "status": status,
@@ -918,14 +921,27 @@ class StudioHandler(BaseHTTPRequestHandler):
                 f"Video exceeds the {CONFIG['MAX_UPLOAD_MB']} MB limit.",
             )
 
-        raw_name = urllib.parse.unquote(self.headers.get("X-Video-Filename", "video.mp4"))
+        raw_name = urllib.parse.unquote(self.headers.get("X-Video-Filename", "media.mp4"))
         filename = sanitize_filename(raw_name)
         ext = pathlib.Path(filename).suffix.lower()
-        if ext not in ALLOWED_VIDEO_EXTS:
-            ext = ".mp4"
-        mime_type = (self.headers.get("Content-Type") or "video/mp4").split(";")[0].strip()
-        if not mime_type.startswith("video/") and mime_type != "application/octet-stream":
-            return self.send_error_json(HTTPStatus.BAD_REQUEST, "Only video files are allowed.")
+        mime_type = (self.headers.get("Content-Type") or "application/octet-stream").split(";")[0].strip().lower()
+        if not mime_type.startswith(("video/", "image/")) and mime_type != "application/octet-stream":
+            return self.send_error_json(HTTPStatus.BAD_REQUEST, "Only video or photo files are allowed.")
+        if ext not in ALLOWED_MEDIA_EXTS:
+            if mime_type == "image/png":
+                ext = ".png"
+            elif mime_type in ("image/jpeg", "image/jpg"):
+                ext = ".jpg"
+            elif mime_type == "image/webp":
+                ext = ".webp"
+            elif mime_type == "image/gif":
+                ext = ".gif"
+            elif mime_type.startswith("image/"):
+                ext = ".jpg"
+            else:
+                ext = ".mp4"
+        if mime_type == "application/octet-stream":
+            mime_type = mimetypes.guess_type(f"x{ext}")[0] or ("image/jpeg" if ext in ALLOWED_IMAGE_EXTS else "video/mp4")
 
         session_token, set_cookie = self.get_or_create_customer_session()
         session_hash = sha256_hex(session_token)
@@ -971,7 +987,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                         filename,
                         stored_name,
                         bytes_written,
-                        mime_type if mime_type.startswith("video/") else "video/mp4",
+                        mime_type,
                         CONFIG["VIDEO_PRICE_INR"],
                         STATUS_AWAITING,
                         now,
@@ -1216,7 +1232,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             return self.send_error_json(HTTPStatus.BAD_REQUEST, "Invalid export file size.")
 
         ctype = (self.headers.get("Content-Type") or "video/webm").split(";")[0].strip().lower()
-        ext = ".mp4" if "mp4" in ctype else ".webm"
+        if "png" in ctype:
+            ext = ".png"
+        elif "mp4" in ctype:
+            ext = ".mp4"
+        else:
+            ext = ".webm"
         export_name = f"{row['video_id']}-ascii{ext}"
         dest = EXPORTS_DIR / export_name
 

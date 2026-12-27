@@ -28,7 +28,8 @@
     settings: { ...DEFAULTS },
     view: "upload", // upload | trim | processing | player
 
-    // Loaded source video metadata
+    // Loaded source media metadata (video or photo)
+    mediaType: "video", // "video" | "image"
     videoUrl: null,
     videoName: "",
     videoDuration: 0,
@@ -63,6 +64,7 @@
     spinnerTimer: null,
 
     // Export state
+    exportMode: "video", // "video" | "png" (photo supports both)
     exportLoops: 1,
     exportActive: false,
     exportCancelRequested: false,
@@ -174,6 +176,11 @@
     btnExportClose: document.getElementById("btn-export-close"),
     btnExportCancelModal: document.getElementById("btn-export-cancel-modal"),
     exportIncludeIntro: document.getElementById("export-include-intro"),
+    exportPhotoModeGroup: document.getElementById("export-photo-mode-group"),
+    exportVideoOptions: document.getElementById("export-video-options"),
+    exportLoopsLabel: document.getElementById("export-loops-label"),
+    exportLengthTitle: document.getElementById("export-length-title"),
+    exportHintText: document.getElementById("export-hint-text"),
     exportQuality: document.getElementById("export-quality"),
     exportFormatLabel: document.getElementById("export-format-label"),
     exportLengthLabel: document.getElementById("export-length-label"),
@@ -326,9 +333,12 @@
     revokeVideoUrl();
 
     const url = URL.createObjectURL(blob);
+    state.mediaType = "video";
     state.videoUrl = url;
     state.videoBlob = blob;
     state.videoName = name || "video.mp4";
+    el.btnTrimEdit.classList.remove("hidden");
+    el.scrubber.parentElement.classList.remove("hidden");
     if (!existingOrder) {
       state.currentOrder = null;
       state.uploadPromise = null;
@@ -402,15 +412,117 @@
     probe.addEventListener("error", onError);
   }
 
-  function handleFileSelected(file) {
-    if (!file) return;
-    const isVideo =
-      file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v|mkv|ogv)$/i.test(file.name);
-    if (!isVideo) {
-      showError("Please choose a video file (MP4, MOV, or WebM).");
+  async function processImageFromUrl(url) {
+    const token = ++state.extractCancelToken;
+    const cols = state.settings.cols;
+
+    setView("processing");
+    startSpinner();
+    el.processingTitle.textContent = "Converting photo…";
+    el.processingDetail.textContent = `${cols} columns · building ASCII & swirl particles`;
+    el.processingBarFill.style.width = "35%";
+    el.processingPercent.textContent = "35%";
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error("Could not decode image."));
+      img.src = url;
+    }).catch((err) => {
+      if (token !== state.extractCancelToken) return;
+      showError(err.message || "Unsupported image format. Try JPG, PNG, or WebP.");
+      setView("upload");
+    });
+
+    if (token !== state.extractCancelToken || !img.naturalWidth || !img.naturalHeight) {
       return;
     }
-    loadVideoBlob(file, file.name);
+
+    const vw = img.naturalWidth;
+    const vh = img.naturalHeight;
+    state.videoWidth = vw;
+    state.videoHeight = vh;
+    state.videoDuration = 4.0; // Clean 4s hold when exported as swirl video
+
+    const charAspect = measureCharAspect();
+    const rows = Math.max(1, Math.round((vh / vw) * cols * charAspect));
+
+    const workCanvas = document.createElement("canvas");
+    workCanvas.width = cols;
+    workCanvas.height = rows;
+    const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+    workCtx.imageSmoothingEnabled = true;
+    workCtx.imageSmoothingQuality = "high";
+    workCtx.drawImage(img, 0, 0, cols, rows);
+
+    const { data } = workCtx.getImageData(0, 0, cols, rows);
+    const gray = new Uint8Array(cols * rows);
+    const histogram = new Uint32Array(256);
+
+    for (let p = 0, j = 0; p < gray.length; p++, j += 4) {
+      const luma = Math.round(0.299 * data[j] + 0.587 * data[j + 1] + 0.114 * data[j + 2]);
+      gray[p] = luma;
+      histogram[luma]++;
+    }
+
+    el.processingBarFill.style.width = "100%";
+    el.processingPercent.textContent = "100%";
+
+    state.extractedCols = cols;
+    state.extractedFps = state.settings.fps;
+    state.rows = rows;
+    state.rawFrames = [gray];
+    state.histogram = histogram;
+
+    updateReextractButtonState();
+    rebuildAsciiFrames();
+    enterPlayer();
+  }
+
+  function loadImageBlob(blob, name, existingOrder = null) {
+    showError("");
+    cancelProcessing();
+    cancelExport();
+    revokeVideoUrl();
+
+    const url = URL.createObjectURL(blob);
+    state.mediaType = "image";
+    state.videoUrl = url;
+    state.videoBlob = blob;
+    state.videoName = name || "photo.jpg";
+    el.btnTrimEdit.classList.add("hidden");
+    el.scrubber.parentElement.classList.add("hidden");
+
+    if (!existingOrder) {
+      state.currentOrder = null;
+      state.uploadPromise = null;
+      stopOrderPolling();
+      updatePrimaryActionButton();
+      ensureBackendOrderUploaded().catch(() => {});
+    } else {
+      state.currentOrder = existingOrder;
+      updatePrimaryActionButton();
+    }
+
+    processImageFromUrl(url);
+  }
+
+  function handleFileSelected(file) {
+    if (!file) return;
+    const isImage =
+      file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name);
+    const isVideo =
+      file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v|mkv|ogv)$/i.test(file.name);
+    if (!isImage && !isVideo) {
+      showError("Please choose a photo (JPG, PNG, WebP) or video (MP4, MOV, WebM).");
+      return;
+    }
+    if (isImage) {
+      loadImageBlob(file, file.name);
+    } else {
+      loadVideoBlob(file, file.name);
+    }
   }
 
   async function loadSampleVideo() {
@@ -712,8 +824,13 @@
 
     state.asciiFrames = asciiFrames;
     el.scrubber.max = String(Math.max(0, asciiFrames.length - 1));
-    el.timeTotal.textContent = formatSec(asciiFrames.length / state.extractedFps);
-    el.clipInfoChip.textContent = `${cols}×${rows} · ${state.extractedFps} fps`;
+    if (state.mediaType === "image") {
+      el.timeTotal.textContent = "Photo";
+      el.clipInfoChip.textContent = `${cols}×${rows} · Photo`;
+    } else {
+      el.timeTotal.textContent = formatSec(asciiFrames.length / state.extractedFps);
+      el.clipInfoChip.textContent = `${cols}×${rows} · ${state.extractedFps} fps`;
+    }
   }
 
   // ---------- Glyph Sprite Cache (60 FPS Pre-rendered Canvases) ----------
@@ -1175,15 +1292,36 @@
   }
 
   function updateExportSummary() {
+    const isPhoto = state.mediaType === "image";
+    el.exportPhotoModeGroup.classList.toggle("hidden", !isPhoto);
+
+    const mode = isPhoto ? state.exportMode : "video";
+    el.exportVideoOptions.classList.toggle("hidden", mode === "png");
+    el.exportLoopsLabel.textContent = isPhoto ? "Hold duration (×4s after intro)" : "Repeat ASCII clip after intro";
+
+    if (mode === "png") {
+      el.exportFormatLabel.textContent = "PNG Image";
+      el.exportLengthTitle.textContent = "Type";
+      el.exportLengthLabel.textContent = "High-res still";
+      el.exportHintText.textContent =
+        "Downloads a razor-sharp, watermark-free ASCII PNG image instantly.";
+      return;
+    }
+
     const fmt = detectBestMimeType();
     el.exportFormatLabel.textContent = fmt ? fmt.label : "Not supported";
+    el.exportLengthTitle.textContent = "Estimated length";
 
     const introLen = el.exportIncludeIntro.checked
       ? state.settings.swirlSeconds + state.settings.morphSeconds + state.settings.maxStagger
       : 0;
-    const clipLen = state.asciiFrames.length / Math.max(state.extractedFps, 1);
+    const clipLen = isPhoto
+      ? 4.0
+      : state.asciiFrames.length / Math.max(state.extractedFps, 1);
     const totalLen = introLen + clipLen * state.exportLoops;
     el.exportLengthLabel.textContent = formatSec(totalLen);
+    el.exportHintText.textContent =
+      "Recorded directly in your browser using Canvas MediaRecorder at high bitrate. Keep this tab open and visible while exporting.";
   }
 
   async function openExportModal() {
@@ -1247,6 +1385,49 @@
       return;
     }
 
+    // Photo PNG export path (instant, razor-sharp, no watermark)
+    if (state.mediaType === "image" && state.exportMode === "png") {
+      closeExportModal();
+      const maxEdge = parseInt(el.exportQuality.value, 10) || 1080;
+      const [expW, expH] = computeExportDimensions(maxEdge);
+      const expCanvas = document.createElement("canvas");
+      expCanvas.width = expW;
+      expCanvas.height = expH;
+      const expCtx = expCanvas.getContext("2d", { alpha: false });
+      const expLayout = computeStageLayout(expW, expH, state.extractedCols, state.rows, 1);
+      renderAsciiFrame(expCtx, state.asciiFrames[0], expLayout, state.settings);
+
+      expCanvas.toBlob((blob) => {
+        if (!blob) {
+          alert("Could not generate PNG image.");
+          return;
+        }
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const baseName = (state.videoName || "lovely-eyes").replace(/\.[^.]+$/, "");
+        a.href = dlUrl;
+        a.download = `${baseName}-ascii.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+
+        if (state.currentOrder?.artifactUploadUrl) {
+          fetch(state.currentOrder.artifactUploadUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "image/png",
+              "X-Requested-With": "LovelyEyes",
+            },
+            body: blob,
+          }).then((r) => {
+            if (r.ok && state.currentOrder) state.currentOrder.hasExportedFile = true;
+          }).catch(() => {});
+        }
+      }, "image/png");
+      return;
+    }
+
     const fmt = detectBestMimeType();
     if (!fmt || typeof MediaRecorder === "undefined") {
       alert("Your browser does not support Canvas video export (MediaRecorder). Try Chrome, Edge, Firefox, or Safari.");
@@ -1283,7 +1464,8 @@
     const introDur = includeIntro
       ? state.settings.swirlSeconds + state.settings.morphSeconds + state.settings.maxStagger
       : 0;
-    const clipDur = state.asciiFrames.length / state.extractedFps;
+    const isPhoto = state.mediaType === "image";
+    const clipDur = isPhoto ? 4.0 : state.asciiFrames.length / state.extractedFps;
     const totalDur = introDur + clipDur * loops;
 
     // Seed background before recording
@@ -1711,7 +1893,11 @@
 
     el.btnApplyReextract.addEventListener("click", () => {
       closeSettings();
-      startExtraction();
+      if (state.mediaType === "image" && state.videoUrl) {
+        processImageFromUrl(state.videoUrl);
+      } else {
+        startExtraction();
+      }
     });
 
     el.btnResetDefaults.addEventListener("click", () => {
@@ -1726,6 +1912,13 @@
     el.btnExportCancelModal.addEventListener("click", closeExportModal);
     el.exportModalBackdrop.addEventListener("click", closeExportModal);
     el.exportIncludeIntro.addEventListener("change", updateExportSummary);
+    document.querySelectorAll("[data-export-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.exportMode = btn.dataset.exportMode || "video";
+        document.querySelectorAll("[data-export-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        updateExportSummary();
+      });
+    });
     document.querySelectorAll("[data-loops]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.exportLoops = parseInt(btn.dataset.loops, 10);
@@ -2414,16 +2607,23 @@
       return;
     }
 
-    // Recovered after page refresh: fetch private source video using the secure download token!
+    // Recovered after page refresh: fetch private source media using the secure download token!
     if (order.sourceUrl) {
       closePaymentModal();
       try {
         const resp = await fetch(order.sourceUrl, { cache: "no-store" });
         if (!resp.ok) throw new Error("Download link expired or unavailable.");
         const blob = await resp.blob();
-        loadVideoBlob(blob, order.videoFilename, order);
+        const isImg =
+          (order.mimeType || blob.type || "").startsWith("image/") ||
+          /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(order.videoFilename || "");
+        if (isImg) {
+          loadImageBlob(blob, order.videoFilename, order);
+        } else {
+          loadVideoBlob(blob, order.videoFilename, order);
+        }
       } catch (err) {
-        alert(err.message || "Could not load your approved video.");
+        alert(err.message || "Could not load your approved media.");
       }
     }
   }

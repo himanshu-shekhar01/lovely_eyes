@@ -30,7 +30,7 @@
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M10 13V3m0 0-3.5 3.5M10 3l3.5 3.5M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            Upload Video
+            Upload Media
           </button>
           <button id="btn-toggle-settings" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="settings-drawer">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -75,23 +75,28 @@
               <span class="orbit-glyph g6">:</span>
             </div>
             <div class="dropzone-inner">
-              <span class="eyebrow">100% Local · Runs in Your Browser</span>
+              <span class="eyebrow">Photos &amp; Videos · 100% Private</span>
               <h2 class="hero-title">Make your favourite Person <em>Happy </em>🥰</h2>
               <p class="hero-desc">
-                Drop a 5–10 second video (MP4, MOV, WebM). Longer videos can be trimmed right before converting —
-                complete with the swirling vortex particle intro and downloadable video export.
+                Upload a 5–10 second eye video <strong>or a single photo</strong> — both come alive with our
+                swirling particle vortex intro and clean unwatermarked download.
               </p>
+
+              <div class="media-badges" aria-hidden="true">
+                <span class="media-badge">🎬 Video · MP4 / MOV / WebM</span>
+                <span class="media-badge">🖼️ Photo · JPG / PNG / WebP</span>
+              </div>
 
               <div class="dropzone-cta">
                 <button id="btn-browse" class="btn btn-primary btn-lg" type="button">
-                  Choose Video File
+                  Choose Photo or Video
                 </button>
                 <button id="btn-load-sample" class="btn btn-outline btn-lg" type="button">
                   Try Sample (eyes2.mp4)
                 </button>
               </div>
-              <p class="dropzone-hint desktop-only">or drag &amp; drop your video anywhere here · processed privately on your device</p>
-              <p class="dropzone-hint mobile-only">Pick a video from your gallery or record one · processed privately on your phone</p>
+              <p class="dropzone-hint desktop-only">or drag &amp; drop any photo or video here · processed privately on your device</p>
+              <p class="dropzone-hint mobile-only">Pick a photo or video from your gallery · processed privately on your phone</p>
               <p id="upload-error" class="inline-error hidden" role="alert"></p>
             </div>
           </div>
@@ -99,7 +104,7 @@
           <input
             id="file-input"
             type="file"
-            accept="video/*,.mp4,.mov,.webm,.m4v"
+            accept="video/*,image/*,.mp4,.mov,.webm,.m4v,.jpg,.jpeg,.png,.webp,.gif"
             class="sr-only"
           />
         </section>
@@ -422,17 +427,27 @@
           </div>
 
           <div class="modal-body">
-            <label class="checkbox-row switch-row">
-              <span>Include swirling particle intro</span>
-              <input id="export-include-intro" type="checkbox" checked />
-            </label>
+            <div id="export-photo-mode-group" class="control-group hidden">
+              <label>Export As</label>
+              <div class="segmented" role="group" aria-label="Photo export format">
+                <button type="button" class="seg-btn active" data-export-mode="video">Swirl Video</button>
+                <button type="button" class="seg-btn" data-export-mode="png">Still PNG</button>
+              </div>
+            </div>
 
-            <div class="control-group">
-              <label>Repeat ASCII clip after intro</label>
-              <div class="segmented" role="group" aria-label="Loop count">
-                <button type="button" class="seg-btn active" data-loops="1">1×</button>
-                <button type="button" class="seg-btn" data-loops="2">2×</button>
-                <button type="button" class="seg-btn" data-loops="3">3×</button>
+            <div id="export-video-options">
+              <label class="checkbox-row switch-row">
+                <span>Include swirling particle intro</span>
+                <input id="export-include-intro" type="checkbox" checked />
+              </label>
+
+              <div class="control-group">
+                <label id="export-loops-label">Repeat ASCII clip after intro</label>
+                <div class="segmented" role="group" aria-label="Loop count">
+                  <button type="button" class="seg-btn active" data-loops="1">1×</button>
+                  <button type="button" class="seg-btn" data-loops="2">2×</button>
+                  <button type="button" class="seg-btn" data-loops="3">3×</button>
+                </div>
               </div>
             </div>
 
@@ -447,9 +462,9 @@
 
             <div class="export-summary">
               <div><span>Format</span><strong id="export-format-label">—</strong></div>
-              <div><span>Estimated length</span><strong id="export-length-label">—</strong></div>
+              <div><span id="export-length-title">Estimated length</span><strong id="export-length-label">—</strong></div>
             </div>
-            <p class="control-hint">
+            <p id="export-hint-text" class="control-hint">
               Recorded directly in your browser using Canvas MediaRecorder at high bitrate. Keep this tab open and visible while exporting.
             </p>
           </div>
@@ -623,7 +638,7 @@
       <div id="global-drag-overlay" class="global-drag-overlay hidden" aria-hidden="true">
         <div class="global-drag-card">
           <span class="drag-icon">◎</span>
-          <p>Drop your video to convert it</p>
+          <p>Drop your photo or video to convert it</p>
         </div>
       </div>
     </div>
