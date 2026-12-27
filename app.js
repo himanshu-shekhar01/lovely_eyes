@@ -213,6 +213,10 @@
     payQrImg: document.getElementById("pay-qr-img"),
     payAmountDisplay: document.getElementById("pay-amount-display"),
     payUpiIntent: document.getElementById("pay-upi-intent"),
+    payGpayBtn: document.getElementById("pay-gpay-btn"),
+    payPhonepeBtn: document.getElementById("pay-phonepe-btn"),
+    payPaytmBtn: document.getElementById("pay-paytm-btn"),
+    paySaveQr: document.getElementById("pay-save-qr"),
     payOrderId: document.getElementById("pay-order-id"),
     payUpiId: document.getElementById("pay-upi-id"),
     btnCopyUpi: document.getElementById("btn-copy-upi"),
@@ -2167,6 +2171,27 @@
     el.payOrderId.textContent = order.orderId;
     el.payUpiId.textContent = order.upiId || state.appConfig.upiId;
     el.payUpiIntent.href = order.upiUrl || "#";
+
+    const isAndroid = /Android/i.test(navigator.userAgent || "");
+    const q = order.upiQuery || "";
+    if (q) {
+      if (isAndroid) {
+        // Android Chrome handles explicit package intent:// links most reliably
+        el.payGpayBtn.href = `intent://pay?${q}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`;
+        el.payPhonepeBtn.href = `intent://pay?${q}#Intent;scheme=upi;package=com.phonepe.app;end`;
+        el.payPaytmBtn.href = `intent://pay?${q}#Intent;scheme=upi;package=net.one97.paytm;end`;
+      } else {
+        // iOS Safari & other browsers use direct app schemes
+        el.payGpayBtn.href = order.gpayIosUrl || order.upiUrl || "#";
+        el.payPhonepeBtn.href = order.phonepeUrl || order.upiUrl || "#";
+        el.payPaytmBtn.href = order.paytmUrl || order.upiUrl || "#";
+      }
+    } else {
+      el.payGpayBtn.href = order.upiUrl || "#";
+      el.payPhonepeBtn.href = order.upiUrl || "#";
+      el.payPaytmBtn.href = order.upiUrl || "#";
+    }
+    el.paySaveQr.href = `${order.qrImageUrl || "/api/qr-image"}?download=1`;
 
     el.pendingOrderId.textContent = order.orderId;
     el.pendingPayerName.textContent = order.payerName || "—";

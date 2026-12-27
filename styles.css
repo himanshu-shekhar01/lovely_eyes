@@ -1282,6 +1282,35 @@ kbd {
   color: var(--text);
 }
 
+.upi-apps-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.upi-app-btn {
+  text-decoration: none;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+#pay-save-qr {
+  text-decoration: none;
+  min-height: 34px;
+}
+
+.upi-intent-note {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  text-align: center;
+}
+
 .pay-details-panel {
   display: flex;
   flex-direction: column;

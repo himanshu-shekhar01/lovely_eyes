@@ -382,15 +382,34 @@ def set_app_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
     )
 
 
+def build_upi_query(order_id: str, amount: int) -> str:
+    # Keep '@' unencoded in pa= because some GPay/PhonePe builds reject %40
+    params = [
+        ("pa", CONFIG["UPI_ID"]),
+        ("pn", CONFIG["UPI_MERCHANT_NAME"]),
+        ("am", f"{amount:.2f}"),
+        ("cu", "INR"),
+        ("tr", order_id),
+        ("tn", f"Order-{order_id}"),
+    ]
+    return "&".join(
+        f"{k}={urllib.parse.quote(v, safe='@-_.~')}" for k, v in params
+    )
+
+
 def build_upi_url(order_id: str, amount: int) -> str:
-    params = {
-        "pa": CONFIG["UPI_ID"],
-        "pn": CONFIG["UPI_MERCHANT_NAME"],
-        "am": str(amount),
-        "cu": "INR",
-        "tn": f"Order {order_id}",
+    return f"upi://pay?{build_upi_query(order_id, amount)}"
+
+
+def build_upi_app_links(order_id: str, amount: int) -> dict[str, str]:
+    q = build_upi_query(order_id, amount)
+    return {
+        "upiUrl": f"upi://pay?{q}",
+        "upiQuery": q,
+        "gpayIosUrl": f"tez://upi/pay?{q}",
+        "phonepeUrl": f"phonepe://pay?{q}",
+        "paytmUrl": f"paytmmp://pay?{q}",
     }
-    return "upi://pay?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
 
 
 def serialize_order_for_customer(row: sqlite3.Row, include_token: str | None = None) -> dict:
@@ -419,7 +438,7 @@ def serialize_order_for_customer(row: sqlite3.Row, include_token: str | None = N
         "hasSourceFile": bool(row["stored_filename"] and not row["files_deleted"]),
         "upiId": CONFIG["UPI_ID"],
         "upiMerchantName": CONFIG["UPI_MERCHANT_NAME"],
-        "upiUrl": build_upi_url(row["order_id"], row["amount"]),
+        **build_upi_app_links(row["order_id"], row["amount"]),
         "qrImageUrl": "/api/qr-image",
     }
     if include_token and status == STATUS_APPROVED:
@@ -724,7 +743,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/config":
             return self.handle_get_config()
         if path == "/api/qr-image":
-            return self.handle_get_qr_image()
+            return self.handle_get_qr_image(download=(query.get("download", ["0"])[0] == "1"))
         if path == "/api/orders/current":
             return self.handle_get_current_order()
 
@@ -844,7 +863,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             return "image/svg+xml"
         return mimetypes.guess_type(str(path))[0]
 
-    def handle_get_qr_image(self) -> None:
+    def handle_get_qr_image(self, download: bool = False) -> None:
         qr_path = resolve_path(CONFIG["UPI_QR_IMAGE_PATH"], "assets/upi-qr-placeholder.svg")
         if not qr_path.is_file():
             # If QR file was renamed or .env updated without restarting, re-check .env once
@@ -867,7 +886,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                     if f.is_file() and f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"):
                         qr_path = f
                         break
-        self.serve_file(qr_path, content_type=self.detect_image_mime(qr_path), no_store=True)
+        mime = self.detect_image_mime(qr_path)
+        dl_name = f"lovely-eyes-upi-qr{qr_path.suffix or '.jpg'}" if download else None
+        self.serve_file(qr_path, content_type=mime, download_name=dl_name, no_store=True)
 
     def handle_upload_video(self) -> None:
         ip = self.client_ip()

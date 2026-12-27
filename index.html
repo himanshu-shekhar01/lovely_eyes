@@ -491,9 +491,18 @@
                     <span>Amount to pay</span>
                     <strong id="pay-amount-display">₹29</strong>
                   </div>
-                  <a id="pay-upi-intent" href="#" class="btn btn-outline btn-sm btn-full">
-                    Open in UPI App (Mobile)
+                  <div class="upi-apps-grid">
+                    <a id="pay-gpay-btn" href="#" class="btn btn-outline btn-xs upi-app-btn">Google Pay</a>
+                    <a id="pay-phonepe-btn" href="#" class="btn btn-outline btn-xs upi-app-btn">PhonePe</a>
+                    <a id="pay-paytm-btn" href="#" class="btn btn-outline btn-xs upi-app-btn">Paytm</a>
+                    <a id="pay-upi-intent" href="#" class="btn btn-outline btn-xs upi-app-btn">Any UPI App</a>
+                  </div>
+                  <a id="pay-save-qr" href="/api/qr-image" download="lovely-eyes-upi-qr.jpg" class="btn btn-subtle btn-xs btn-full">
+                    Save QR Image
                   </a>
+                  <p class="upi-intent-note">
+                    If an app blocks payment links, tap <strong>Save QR</strong> or <strong>Copy UPI ID</strong> and pay via Scan from Gallery.
+                  </p>
                 </div>
 
                 <div class="pay-details-panel">
