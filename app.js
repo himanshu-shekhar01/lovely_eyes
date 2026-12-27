@@ -877,16 +877,16 @@
   }
 
   // ---------- Circular Vortex Particle System (Mirrors video_to_ascii.py) ----------
-  function buildParticles(asciiFrame, glyphData, layout, settings) {
+  function buildParticles(asciiFrame, glyphData, layout, settings, maxParticles = 0) {
     if (!asciiFrame || !asciiFrame.length) return null;
 
     const { w, h, offsetX, offsetY, cellW, cellH } = layout;
     const cx = w / 2;
     const cy = h / 2;
 
-    const txArr = [];
-    const tyArr = [];
-    const spriteArr = [];
+    let txArr = [];
+    let tyArr = [];
+    let spriteArr = [];
 
     for (let r = 0; r < asciiFrame.length; r++) {
       const line = asciiFrame[r];
@@ -903,6 +903,23 @@
         }
         c++;
       }
+    }
+
+    // Evenly sample when capped (keeps mobile swirl exports smooth & never skipped)
+    if (maxParticles > 0 && txArr.length > maxParticles) {
+      const step = txArr.length / maxParticles;
+      const stx = [];
+      const sty = [];
+      const sspr = [];
+      for (let i = 0; i < maxParticles; i++) {
+        const idx = Math.floor(i * step);
+        stx.push(txArr[idx]);
+        sty.push(tyArr[idx]);
+        sspr.push(spriteArr[idx]);
+      }
+      txArr = stx;
+      tyArr = sty;
+      spriteArr = sspr;
     }
 
     const n = txArr.length;
@@ -1414,12 +1431,19 @@
 
     const includeIntro = el.exportIncludeIntro.checked;
     const loops = state.exportLoops;
-    const maxEdge = parseInt(el.exportQuality.value, 10) || 1080;
+    const isMobile =
+      window.innerWidth <= 720 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    const requestedEdge = parseInt(el.exportQuality.value, 10) || (isMobile ? 720 : 1080);
+    const maxEdge = isMobile && requestedEdge > 1080 ? 1080 : requestedEdge;
     const [expW, expH] = computeExportDimensions(maxEdge);
 
+    // Attach off-screen to DOM so iOS Safari & Android Chrome never throttle captureStream()
     const expCanvas = document.createElement("canvas");
     expCanvas.width = expW;
     expCanvas.height = expH;
+    expCanvas.style.cssText =
+      "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0.001;pointer-events:none;";
+    document.body.appendChild(expCanvas);
     const expCtx = expCanvas.getContext("2d", { alpha: false });
 
     const expLayout = computeStageLayout(expW, expH, state.extractedCols, state.rows, 1);
@@ -1430,11 +1454,12 @@
       state.settings.brightnessLevels,
       1
     );
+    const expMaxParticles = isMobile ? 3800 : 0;
     const expParticles = includeIntro
-      ? buildParticles(state.asciiFrames[0], expGlyphs, expLayout, state.settings)
+      ? buildParticles(state.asciiFrames[0], expGlyphs, expLayout, state.settings, expMaxParticles)
       : null;
 
-    const exportFps = Math.max(24, state.extractedFps);
+    const exportFps = isMobile ? 24 : Math.max(24, state.extractedFps);
     const introDur = includeIntro
       ? state.settings.swirlSeconds + state.settings.morphSeconds + state.settings.maxStagger
       : 0;
@@ -1442,17 +1467,25 @@
     const clipDur = isPhoto ? 4.0 : state.asciiFrames.length / state.extractedFps;
     const totalDur = introDur + clipDur * loops;
 
-    // Seed background before recording
+    // Pre-paint background + frame 0 BEFORE starting MediaRecorder so the swirl starts immediately
     expCtx.fillStyle = state.settings.bg;
     expCtx.fillRect(0, 0, expW, expH);
+    if (includeIntro && expParticles) {
+      renderIntroFrame(expCtx, expParticles, expLayout, 0.0, state.settings);
+    } else {
+      renderAsciiFrame(expCtx, state.asciiFrames[0], expLayout, state.settings);
+    }
 
     let recorder;
+    let videoTrack = null;
     try {
       const stream = expCanvas.captureStream(exportFps);
-      const options = { videoBitsPerSecond: 8_000_000 };
+      videoTrack = stream.getVideoTracks?.()[0] || null;
+      const options = { videoBitsPerSecond: isMobile ? 4_500_000 : 8_000_000 };
       if (fmt.mime) options.mimeType = fmt.mime;
       recorder = new MediaRecorder(stream, options);
     } catch {
+      expCanvas.remove();
       state.exportActive = false;
       alert("Could not initialize video recorder in this browser.");
       return;
@@ -1468,6 +1501,7 @@
         cancelAnimationFrame(state.exportRafId);
         state.exportRafId = null;
       }
+      expCanvas.remove();
       el.exportOverlay.classList.add("hidden");
       state.exportActive = false;
       state.exportRecorder = null;
@@ -1511,25 +1545,38 @@
     el.exportOverlay.classList.remove("hidden");
     el.exportBarFill.style.width = "0%";
     el.exportPercent.textContent = "0%";
-    el.exportStatusTitle.textContent = `Recording ${fmt.label}…`;
+    el.exportStatusTitle.textContent = includeIntro ? "Recording swirl intro…" : `Recording ${fmt.label}…`;
     el.exportStatusDetail.textContent = `${expW}×${expH} · keep this tab visible until complete`;
 
     recorder.start(200);
-    const startTs = performance.now();
+    if (videoTrack && typeof videoTrack.requestFrame === "function") {
+      try { videoTrack.requestFrame(); } catch {}
+    }
+
+    // Use clamped virtual elapsed time so slow mobile encoders NEVER skip the swirl intro
+    let elapsed = 0;
+    let lastNow = performance.now();
 
     const step = (now) => {
       if (!state.exportActive || state.exportCancelRequested) return;
-      const elapsed = (now - startTs) / 1000;
+      const dt = Math.min(Math.max((now - lastNow) / 1000, 0), 0.05);
+      lastNow = now;
+      elapsed += dt;
 
       if (includeIntro && elapsed < introDur && expParticles) {
         renderIntroFrame(expCtx, expParticles, expLayout, elapsed, state.settings);
-        el.exportStatusTitle.textContent = "Recording swirl intro…";
+        el.exportStatusTitle.textContent =
+          elapsed < state.settings.swirlSeconds ? "Recording swirl intro…" : "Recording lock-in…";
       } else {
         const asciiElapsed = Math.max(0, elapsed - introDur);
         const frameIdx =
           Math.floor(asciiElapsed * state.extractedFps) % state.asciiFrames.length;
         renderAsciiFrame(expCtx, state.asciiFrames[frameIdx], expLayout, state.settings);
         el.exportStatusTitle.textContent = "Recording ASCII frames…";
+      }
+
+      if (videoTrack && typeof videoTrack.requestFrame === "function") {
+        try { videoTrack.requestFrame(); } catch {}
       }
 
       const pct = Math.min(100, Math.round((elapsed / totalDur) * 100));
@@ -2669,6 +2716,11 @@
         el.paymentModal.classList.remove("hidden");
       }
     });
+  }
+
+  // Default to crisp 720p on mobile phones for faster, smoother swirl video encoding
+  if (el.exportQuality && (window.innerWidth <= 720 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""))) {
+    el.exportQuality.value = "720";
   }
 
   // ---------- Initialize ----------
