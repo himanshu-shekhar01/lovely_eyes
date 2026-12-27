@@ -250,6 +250,7 @@
     btnSubmitUtr: document.getElementById("btn-submit-utr"),
     utrFollowupError: document.getElementById("utr-followup-error"),
 
+    approvedOrderId: document.getElementById("approved-order-id"),
     approvedExpiryNote: document.getElementById("approved-expiry-note"),
     btnApprovedDownload: document.getElementById("btn-approved-download"),
     btnExpiredReupload: document.getElementById("btn-expired-reupload"),
@@ -2247,6 +2248,7 @@
       if (!resp.ok) throw new Error(data.error || "Could not update amount.");
       state.currentOrder = data.order;
       renderPaymentModalFromOrder(data.order);
+      spawnHeartCluster(window.innerWidth * 0.5, window.innerHeight * 0.65, 8);
     } catch (err) {
       el.payFormError.textContent = err.message;
       el.payFormError.classList.remove("hidden");
@@ -2283,7 +2285,9 @@
     if (el.btnSupportLabel) {
       const def = state.appConfig.videoPriceInr || 9;
       el.btnSupportLabel.textContent =
-        state.currentOrder?.status === "Approved" ? "Thank You ♡" : `Support (₹${def})`;
+        state.currentOrder?.status === "Approved" || state.currentOrder?.status === "Pending verification"
+          ? "Thank You ♡"
+          : `Support (₹${def})`;
     }
   }
 
@@ -2299,15 +2303,14 @@
       el.recoveryDetail.textContent = "Your clean unwatermarked ASCII video is unlocked.";
       el.btnRecoveryOpen.textContent = "Download";
     } else if (order.status === "Pending verification") {
-      el.recoveryTitle.textContent = `Order ${order.orderId} pending verification`;
-      el.recoveryDetail.textContent = order.utrRequested
-        ? "Admin requested your UTR reference to verify your payment."
-        : "Checking approval automatically every 5 seconds…";
-      el.btnRecoveryOpen.textContent = "View Status";
+      el.recoveryTitle.textContent = `Thank you for your support! (${order.orderId})`;
+      el.recoveryDetail.textContent =
+        state.asciiFrames.length > 0
+          ? "Your download is ready anytime — no approval wait needed."
+          : "Recorded for our creator. Upload any photo or video to download free anytime!";
+      el.btnRecoveryOpen.textContent = state.asciiFrames.length > 0 ? "Download Free" : "View";
     } else if (order.status === "Rejected") {
-      el.recoveryTitle.textContent = `Order ${order.orderId} needs attention`;
-      el.recoveryDetail.textContent = order.adminNote || "Payment could not be verified.";
-      el.btnRecoveryOpen.textContent = "Review Order";
+      el.orderRecoveryBanner.classList.add("hidden");
     }
   }
 
@@ -2343,10 +2346,6 @@
       state.currentOrder = data.order;
       updatePrimaryActionButton();
       updateRecoveryBanner();
-
-      if (data.order.status === "Pending verification") {
-        startOrderPolling(data.order.orderId);
-      }
     } catch {
       // Ignore if backend unavailable
     }
@@ -2430,26 +2429,13 @@
     el.pendingOrderId.textContent = order.orderId;
     el.pendingPayerName.textContent = order.payerName || "—";
     el.pendingAmount.textContent = `₹${order.amount}`;
+    if (el.approvedOrderId) el.approvedOrderId.textContent = order.orderId;
 
-    if (order.status === "Approved") {
+    if (order.status === "Approved" || order.status === "Pending verification") {
+      // Instant thank-you & download for everyone (no waiting on admin approval!)
       showPayState("approved");
-      if (order.downloadExpiresAt) {
-        const d = new Date(order.downloadExpiresAt);
-        el.approvedExpiryNote.textContent = `Link valid until ${d.toLocaleString()}.`;
-      } else {
-        el.approvedExpiryNote.textContent = "";
-      }
+      el.approvedExpiryNote.textContent = "";
       stopOrderPolling();
-    } else if (order.status === "Pending verification") {
-      showPayState("pending");
-      if (order.utrRequested) {
-        el.utrRequestBox.classList.remove("hidden");
-        el.utrRequestNote.textContent =
-          order.adminNote || "Admin requested your 12-digit UPI transaction reference (UTR) to verify your payment.";
-      } else {
-        el.utrRequestBox.classList.add("hidden");
-      }
-      startOrderPolling(order.orderId);
     } else if (order.status === "Expired") {
       showPayState("expired");
       stopOrderPolling();
@@ -2458,13 +2444,7 @@
       if (order.payerName && !el.payPayerName.value) {
         el.payPayerName.value = order.payerName;
       }
-      if (order.status === "Rejected") {
-        el.payRejectedNote.textContent =
-          order.adminNote || "Previous payment could not be verified. Please check your details and try again.";
-        el.payRejectedNote.classList.remove("hidden");
-      } else {
-        el.payRejectedNote.classList.add("hidden");
-      }
+      el.payRejectedNote.classList.add("hidden");
     }
     updatePrimaryActionButton();
     updateRecoveryBanner();
@@ -2525,6 +2505,7 @@
       }
       state.currentOrder = data.order;
       renderPaymentModalFromOrder(data.order);
+      spawnHeartCluster(window.innerWidth * 0.5, window.innerHeight * 0.65, 8);
     } catch (err) {
       el.payFormError.textContent = err.message;
       el.payFormError.classList.remove("hidden");
@@ -2620,12 +2601,18 @@
   }
 
   async function handleApprovedDownloadAction() {
-    const order = state.currentOrder;
-    if (!order || order.status !== "Approved" || !order.downloadToken) return;
+    closePaymentModal();
 
-    // Fast path: already rendered & saved on backend
-    if (order.hasExportedFile && order.fileUrl) {
-      closePaymentModal();
+    // If media is already loaded in the browser, open instant free export!
+    if (state.asciiFrames.length > 0) {
+      updateExportSummary();
+      el.exportModal.classList.remove("hidden");
+      return;
+    }
+
+    const order = state.currentOrder;
+    // Fast path: already rendered & saved on backend for an approved order
+    if (order?.status === "Approved" && order.downloadToken && order.hasExportedFile && order.fileUrl) {
       const a = document.createElement("a");
       a.href = order.fileUrl;
       a.download = "";
@@ -2635,33 +2622,8 @@
       return;
     }
 
-    // Already loaded in this tab: jump straight to clean export modal
-    if (state.asciiFrames.length > 0) {
-      closePaymentModal();
-      updateExportSummary();
-      el.exportModal.classList.remove("hidden");
-      return;
-    }
-
-    // Recovered after page refresh: fetch private source media using the secure download token!
-    if (order.sourceUrl) {
-      closePaymentModal();
-      try {
-        const resp = await fetch(order.sourceUrl, { cache: "no-store" });
-        if (!resp.ok) throw new Error("Download link expired or unavailable.");
-        const blob = await resp.blob();
-        const isImg =
-          (order.mimeType || blob.type || "").startsWith("image/") ||
-          /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(order.videoFilename || "");
-        if (isImg) {
-          loadImageBlob(blob, order.videoFilename, order);
-        } else {
-          loadVideoBlob(blob, order.videoFilename, order);
-        }
-      } catch (err) {
-        alert(err.message || "Could not load your approved media.");
-      }
-    }
+    // No media loaded yet — open picker so they can convert & download free right away
+    el.fileInput.click();
   }
 
   function bindPaymentEvents() {
@@ -2700,8 +2662,8 @@
     });
     el.btnRecoveryOpen.addEventListener("click", async () => {
       if (!state.currentOrder) return;
-      if (state.currentOrder.status === "Approved" && state.asciiFrames.length === 0) {
-        await handleApprovedDownloadAction();
+      if (state.asciiFrames.length > 0 && state.currentOrder.status === "Pending verification") {
+        openExportModal();
       } else {
         renderPaymentModalFromOrder(state.currentOrder);
         el.paymentModal.classList.remove("hidden");
