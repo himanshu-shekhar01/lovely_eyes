@@ -518,12 +518,22 @@
     el.processingBarFill.style.width = "0%";
     el.processingPercent.textContent = "0%";
 
-    // Dedicated hidden video element so trim view remains clean
+    // Dedicated hidden video element attached off-screen so iOS Safari decodes & seeks frames reliably
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
     video.preload = "auto";
+    video.style.cssText = "position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;left:-9999px;top:0;";
+    document.body.appendChild(video);
     video.src = state.videoUrl;
+
+    const cleanupHiddenVideo = () => {
+      video.removeAttribute("src");
+      video.load();
+      video.remove();
+    };
 
     await new Promise((resolve, reject) => {
       if (video.readyState >= 1) return resolve();
@@ -544,8 +554,7 @@
     });
 
     if (token !== state.extractCancelToken) {
-      video.removeAttribute("src");
-      video.load();
+      cleanupHiddenVideo();
       return;
     }
 
@@ -568,8 +577,7 @@
 
     for (let i = 0; i < totalFrames; i++) {
       if (token !== state.extractCancelToken) {
-        video.removeAttribute("src");
-        video.load();
+        cleanupHiddenVideo();
         return;
       }
 
@@ -577,8 +585,7 @@
       await seekVideo(video, t);
 
       if (token !== state.extractCancelToken) {
-        video.removeAttribute("src");
-        video.load();
+        cleanupHiddenVideo();
         return;
       }
 
@@ -600,8 +607,7 @@
       el.processingDetail.textContent = `Processing frame ${i + 1} of ${totalFrames}…`;
     }
 
-    video.removeAttribute("src");
-    video.load();
+    cleanupHiddenVideo();
 
     if (token !== state.extractCancelToken) return;
 
@@ -967,7 +973,7 @@
     const charAspect = measureCharAspect();
     const fontByW = availW / (cols * charAspect * 1.05);
     const fontByH = availH / (rows * 1.05);
-    const fontSize = Math.max(4, Math.min(fontByW, fontByH));
+    const fontSize = Math.max(2.4, Math.min(fontByW, fontByH));
 
     const probe = document.createElement("canvas").getContext("2d");
     probe.font = `${fontSize}px ${FONT_STACK}`;
@@ -997,8 +1003,8 @@
     if (state.view !== "player" || !state.asciiFrames.length) return;
 
     const rect = el.stageFrame.getBoundingClientRect();
-    const w = Math.max(300, Math.round(rect.width));
-    const h = Math.max(300, Math.round(rect.height));
+    const w = Math.max(240, Math.round(rect.width));
+    const h = Math.max(220, Math.round(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     el.canvas.width = Math.round(w * dpr);
@@ -1788,7 +1794,7 @@
     el.ambientCanvas.style.height = `${ambient.h}px`;
     ambient.ctx.setTransform(ambient.dpr, 0, 0, ambient.dpr, 0, 0);
 
-    const targetCount = clamp(Math.floor((ambient.w * ambient.h) / 22000), 42, 110);
+    const targetCount = clamp(Math.floor((ambient.w * ambient.h) / 22000), 26, 110);
     while (ambient.snowflakes.length < targetCount) {
       ambient.snowflakes.push(createSnowflake(true));
     }

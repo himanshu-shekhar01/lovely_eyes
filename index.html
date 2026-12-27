@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070708" />
     <title>Lovely Eyes — ASCII Video Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -89,7 +90,8 @@
                   Try Sample (eyes2.mp4)
                 </button>
               </div>
-              <p class="dropzone-hint">or drag &amp; drop your video anywhere here · processed privately on your device</p>
+              <p class="dropzone-hint desktop-only">or drag &amp; drop your video anywhere here · processed privately on your device</p>
+              <p class="dropzone-hint mobile-only">Pick a video from your gallery or record one · processed privately on your phone</p>
               <p id="upload-error" class="inline-error hidden" role="alert"></p>
             </div>
           </div>
@@ -116,7 +118,7 @@
             </div>
 
             <div class="trim-preview-wrap">
-              <video id="trim-video" class="trim-video" muted playsinline preload="auto"></video>
+              <video id="trim-video" class="trim-video" muted playsinline webkit-playsinline preload="auto"></video>
               <button id="btn-trim-preview-play" class="trim-play-btn" type="button" aria-label="Preview selected range">
                 ▶ Preview Clip
               </button>
@@ -237,8 +239,11 @@
             </div>
           </div>
 
-          <p class="shortcuts-hint">
+          <p class="shortcuts-hint desktop-only">
             <kbd>Space</kbd> Play/Pause · <kbd>R</kbd> Replay Intro · <kbd>F</kbd> Fullscreen · Drop another video anytime
+          </p>
+          <p class="shortcuts-hint mobile-only">
+            Tap Customize to change colors or detail · Double-tap for a heart burst
           </p>
         </section>
       </main>

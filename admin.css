@@ -362,16 +362,55 @@
 
 @media (max-width: 760px) {
   .admin-main {
-    padding: 14px;
+    padding: 12px;
+  }
+
+  .login-card {
+    padding: 24px 18px;
   }
 
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 12px 14px;
+  }
+
+  .stat-value {
+    font-size: 22px;
   }
 
   .availability-card {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .avail-actions {
+    width: 100%;
+  }
+
+  .avail-actions .btn {
+    flex: 1;
+    min-height: 42px;
+  }
+
+  .search-wrap {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .filter-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .filter-tab {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .orders-table thead {
@@ -416,5 +455,10 @@
 
   .action-group {
     justify-content: flex-end;
+  }
+
+  .action-group .btn {
+    min-height: 36px;
+    padding: 7px 12px;
   }
 }

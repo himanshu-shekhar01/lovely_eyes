@@ -34,6 +34,8 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -55,12 +57,18 @@ body {
   white-space: nowrap;
 }
 
+.mobile-only {
+  display: none !important;
+}
+
 .app-shell {
   position: relative;
   z-index: 1;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Keep ambient snow/hearts softly behind interactive UI & modals */
@@ -1549,44 +1557,181 @@ kbd {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 720px) {
-  .pay-grid {
-    grid-template-columns: 1fr;
+  .desktop-only {
+    display: none !important;
   }
 
-  .pending-summary {
-    grid-template-columns: 1fr;
-    text-align: left;
+  .mobile-only {
+    display: block !important;
   }
 
-  .legal-card {
-    padding: 24px;
-  }
-
-  .status-banner {
-    flex-direction: column;
-    align-items: flex-start;
+  /* Prevent iOS Safari auto-zoom on focused form controls */
+  input[type="text"],
+  input[type="search"],
+  input[type="password"],
+  input[type="email"],
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 
   .topbar {
-    padding: 0 14px;
+    height: auto;
+    min-height: 58px;
+    padding: 10px 14px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 9px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+
+  .brand-title {
+    font-size: 14.5px;
   }
 
   .brand-subtitle {
     display: none;
   }
 
+  .topbar-actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .topbar-actions .btn {
+    padding: 9px 12px;
+    font-size: 12.5px;
+    min-height: 38px;
+  }
+
+  #btn-export-open {
+    flex: 1 1 100%;
+    order: 3;
+    min-height: 44px;
+    font-size: 14px;
+  }
+
   .workspace {
-    padding: 14px;
+    padding: 14px 12px 20px;
   }
 
   .dropzone {
-    padding: 36px 20px;
-    min-height: 390px;
+    padding: 34px 18px;
+    min-height: 360px;
+    border-radius: 22px;
+  }
+
+  .hero-title {
+    font-size: clamp(32px, 9vw, 44px);
+    line-height: 1.08;
+  }
+
+  .hero-desc {
+    font-size: 14px;
+    margin-bottom: 22px;
+  }
+
+  .dropzone-cta {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dropzone-cta .btn-lg {
+    width: 100%;
+    min-height: 48px;
+    font-size: 14.5px;
+  }
+
+  /* Trim view touch targets */
+  .trim-card {
+    padding: 18px 14px;
+    gap: 16px;
+  }
+
+  .trim-header {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .trim-preview-wrap {
+    max-height: 52dvh;
+  }
+
+  .trim-video {
+    max-height: 50dvh;
+  }
+
+  .timeline-box {
+    padding: 14px 12px;
+  }
+
+  .range-track-wrap {
+    height: 38px;
+  }
+
+  .range-track-wrap input[type="range"] {
+    touch-action: none;
+  }
+
+  .range-track-wrap input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .range-track-wrap input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .trim-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .trim-actions .btn {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  /* Player stage & controls */
+  .stage-frame {
+    min-height: 260px;
+    height: 54svh;
+    max-height: 540px;
+    border-radius: 16px;
+  }
+
+  .watermark-badge {
+    bottom: 10px;
+    right: 10px;
+    font-size: 9px;
+    padding: 4px 8px;
   }
 
   .controls-bar {
     flex-wrap: wrap;
     gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .controls-left {
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
   }
 
   .controls-scrubber {
@@ -1594,15 +1739,107 @@ kbd {
     flex: 1 0 100%;
   }
 
+  .controls-scrubber input[type="range"] {
+    min-height: 28px;
+  }
+
   .clip-chip {
     display: none;
   }
 
-  .trim-card {
-    padding: 20px;
+  /* Modals (sticky header/footer so buttons never clip on phones) */
+  .modal {
+    padding: 10px;
+    align-items: flex-end;
   }
 
-  .trim-header {
+  .modal-card,
+  .modal-card-wide {
+    width: 100%;
+    max-height: 92dvh;
+    display: flex;
     flex-direction: column;
+    border-radius: 20px;
+  }
+
+  .modal-header {
+    padding: 14px 16px;
+    flex-shrink: 0;
+  }
+
+  .modal-body {
+    padding: 16px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+  }
+
+  .modal-footer {
+    padding: 12px 16px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    flex-shrink: 0;
+  }
+
+  .modal-footer .btn {
+    flex: 1;
+    min-height: 46px;
+  }
+
+  .pay-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .pay-qr-panel {
+    align-items: center;
+  }
+
+  .qr-frame {
+    width: min(220px, 100%);
+  }
+
+  .pay-amount-row,
+  #pay-upi-intent {
+    width: 100%;
+  }
+
+  .pending-summary {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+
+  .utr-request-row {
+    flex-direction: column;
+  }
+
+  .palette-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .settings-drawer {
+    width: min(100vw, 380px);
+  }
+
+  .status-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 14px;
+  }
+
+  .banner-actions,
+  .banner-actions .btn {
+    width: 100%;
+  }
+
+  .legal-page {
+    padding: 20px 12px 36px;
+  }
+
+  .legal-card {
+    padding: 22px 18px;
+  }
+
+  .footer-links {
+    gap: 14px;
   }
 }
